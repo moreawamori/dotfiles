@@ -1,15 +1,12 @@
-"-----------------------------
-"key-mappings:
-"
+" ============================================================================
+" 基本キーマップ設定 (Vim / Neovim 共通)
+" ============================================================================
 
-" Use ',' instead of '\'.
-" Use <Leader> in global plugin.
+" Leader キーと LocalLeader キーの定義
 let g:mapleader = ','
-" Use <LocalLeader> in filetype plugin.
 let g:maplocalleader = 'm'
 
-" Visual mode keymappings:
-" Indent
+" Visual モードの連続インデント・クリップボードヤンク
 nnoremap > >>
 nnoremap < <<
 xnoremap > >gv
@@ -19,35 +16,37 @@ if (!has('nvim') || $DISPLAY != '') && has('clipboard')
   xnoremap <silent> y "*y:let [@+,@"]=[@*,@*]<CR>
 endif
 
-" Normal
-nnoremap <silent> <C-l>    :<C-u>redraw!<CR>
-nmap  <Space>   [Space]
-nnoremap  [Space]   <Nop>
-nnoremap <silent> [Space]ev  :<C-u>edit $MYVIMRC<CR>
-" s: Windows and buffers(High priority)
-" " The prefix key.
+" 画面再描画と <Space> プレフィックス ([Space])
+nnoremap <silent> <C-l> <Cmd>redraw!<CR>
+nmap <Space> [Space]
+nnoremap [Space] <Nop>
+nnoremap <silent> [Space]ev <Cmd>edit $MYVIMRC<CR>
+
+" ウィンドウ操作 (s プレフィックスと <Tab> 移動・q 閉じ)
 nnoremap s <Nop>
-nnoremap <silent> sp  :<C-u>vsplit<CR>:wincmd w<CR>
-nnoremap <silent> so  :<C-u>only<CR>
+nnoremap <silent> sp <Cmd>vsplit<CR><Cmd>wincmd w<CR>
+nnoremap <silent> so <Cmd>only<CR>
+nnoremap <silent> <Tab> <Cmd>wincmd w<CR>
+nnoremap <silent><expr> q winnr('$') != 1 ? '<Cmd>close<CR>' : ''
 
-nnoremap <silent> <Tab>      <Cmd>wincmd w<CR>
-nnoremap <silent><expr> q winnr('$') != 1 ? ':<C-u>close<CR>' : ""
-nnoremap <silent><ESC><ESC> :<C-u>set nohlsearch!<CR>
+" ESC 2回押しで検索ハイライトを消去する
+nnoremap <silent> <ESC><ESC> <Cmd>nohlsearch<CR>
 
-"nnoremap j gj
-"nnoremap k gk
+" 矢印キー上下で折り返し表示行単位に移動する
 nnoremap <down> gj
 nnoremap <up> gk
 
-" Insert
+" Insert モードから jj で素早く抜ける
 inoremap <silent> jj <ESC>
 
-" Terminal mode
+" Terminal モードから <ESC> / jk で Normal モードへ戻る
 if exists(':tnoremap')
-  tnoremap   <ESC>      <C-\><C-n>
-  tnoremap   jk         <C-\><C-n>
-  tnoremap   j<Space>   j
+  tnoremap <ESC> <C-\><C-n>
+  tnoremap jk <C-\><C-n>
+  tnoremap j<Space> j
 endif
 
-nnoremap Q  q
+" マクロ記録の Q 割り当てとコマンドライン履歴補完
+nnoremap Q q
 cnoremap <C-p> <Up>
+cnoremap <C-n> <Down>

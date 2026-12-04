@@ -1,0 +1,367 @@
+# ============================================================================
+# Neovim 専用プラグイン設定 (Neovim 0.11+ / 0.12+ 向け最新構成)
+# ============================================================================
+
+# ----------------------------------------------------------------------------
+# カラースキーム & UI
+# ----------------------------------------------------------------------------
+
+# モダンなダークカラースキーム (v4 の styles テーブル構文に対応)
+[[plugins]]
+repo = 'folke/tokyonight.nvim'
+lazy = false
+lua_source = '''
+  require('tokyonight').setup({
+    style = 'night',
+    styles = {
+      comments = { italic = false },
+      keywords = { italic = false },
+    },
+  })
+  vim.cmd.colorscheme('tokyonight')
+'''
+
+# ステータスライン等でファイル種別アイコンを表示する (旧 vim-devicons の Lua 後継)
+[[plugins]]
+repo = 'nvim-tree/nvim-web-devicons'
+lazy = false
+
+# 高機能・高速な Lua 製ステータスライン (旧 lightline.vim の Neovim 向け後継)
+[[plugins]]
+repo = 'nvim-lualine/lualine.nvim'
+lazy = false
+depends = 'nvim-web-devicons'
+lua_source = '''
+  require('lualine').setup({
+    options = {
+      theme = 'auto',
+      globalstatus = true,
+      component_separators = { left = '│', right = '│' },
+      section_separators = { left = '', right = '' },
+    },
+    sections = {
+      lualine_a = { 'mode' },
+      lualine_b = { 'branch', 'diff', 'diagnostics' },
+      lualine_c = { { 'filename', path = 1 } },
+      lualine_x = { 'encoding', 'fileformat', 'filetype' },
+      lualine_y = { 'progress' },
+      lualine_z = { 'location' },
+    },
+  })
+'''
+
+# 非同期通知をフローティングウィンドウで視認性良く表示する
+[[plugins]]
+repo = 'rcarriga/nvim-notify'
+on_event = 'UIEnter'
+lua_source = '''
+  local notify = require('notify')
+  notify.setup({
+    render = 'wrapped-default',
+    max_width = 60,
+  })
+  vim.notify = notify
+'''
+
+# インデントガイドと現在のスコープを視覚化する (旧 indentLine の Treesitter 対応後継)
+[[plugins]]
+repo = 'lukas-reineke/indent-blankline.nvim'
+on_event = ['BufReadPre', 'BufNewFile']
+lua_source = '''
+  require('ibl').setup({
+    indent = { char = '│' },
+    scope = { enabled = true },
+  })
+'''
+
+# プレフィックスキー押下時に利用可能なキーマップ候補をポップアップ表示する
+[[plugins]]
+repo = 'folke/which-key.nvim'
+on_event = 'UIEnter'
+lua_source = '''
+  local wk = require('which-key')
+  wk.setup({
+    delay = 400,
+  })
+  wk.add({
+    { '<leader>a', group = 'AI アシスタント' },
+    { '<leader>g', group = 'Git / 差分レビュー' },
+    { 's', group = 'ウィンドウ / ファインダー' },
+  })
+'''
+
+# Markdown 見出し・コードブロック・チェックボックス等をエディタ内でリッチ描画する
+[[plugins]]
+repo = 'MeanderingProgrammer/render-markdown.nvim'
+depends = ['nvim-treesitter', 'nvim-web-devicons']
+on_ft = ['markdown', 'markdown.mdx']
+lua_source = '''
+  require('render-markdown').setup({
+    file_types = { 'markdown' },
+    overrides = {
+      buftype = {
+        nofile = { enabled = false },
+      },
+    },
+  })
+'''
+
+# ----------------------------------------------------------------------------
+# Treesitter (構文解析・ハイライト)
+# ----------------------------------------------------------------------------
+
+# Neovim 0.12+ 向け書き直し版に対応したパーサ管理・クエリ提供プラグイン
+# ※ 巨大ファイル保護のため 100KB 超と特殊バッファはスキップし、:TSInstallDefault で主要パーサを導入可能
+[[plugins]]
+repo = 'nvim-treesitter/nvim-treesitter'
+lazy = false
+hook_post_update = 'TSUpdate'
+lua_source = '''
+  require('nvim-treesitter').setup({})
+
+  vim.api.nvim_create_autocmd('FileType', {
+    group = vim.api.nvim_create_augroup('UserTreesitterHighlight', { clear = true }),
+    callback = function(args)
+      local ft = vim.bo[args.buf].filetype
+      local bt = vim.bo[args.buf].buftype
+      if bt ~= '' or ft == 'help' or ft == 'diff' or ft == 'latex' then
+        return
+      end
+      local name = vim.api.nvim_buf_get_name(args.buf)
+      if name ~= '' then
+        local ok, stats = pcall(vim.uv.fs_stat, name)
+        if ok and stats and stats.size > 100 * 1024 then
+          return
+        end
+      end
+      pcall(vim.treesitter.start, args.buf)
+    end,
+  })
+
+  vim.api.nvim_create_user_command('TSInstallDefault', function()
+    require('nvim-treesitter').install({
+      'bash', 'c', 'cpp', 'dart', 'diff', 'go', 'gomod',
+      'javascript', 'json', 'lua', 'markdown', 'markdown_inline',
+      'python', 'ruby', 'rust', 'toml', 'typescript', 'vim', 'vimdoc', 'yaml',
+    })
+  end, { desc = '主要な Treesitter パーサを一括インストールする' })
+'''
+
+# ----------------------------------------------------------------------------
+# LSP / Mason / フォーマッタ
+# ----------------------------------------------------------------------------
+
+# Neovim 組込 LSP クライアントから goda-cmp へ補完候補を橋渡しするプラグイン
+[[plugins]]
+repo = 'delphinus/goda-cmp-ext-luasrc.vim'
+depends = 'goda-cmp.vim'
+on_source = 'goda-cmp.vim'
+
+# Neovim 0.11+ 標準の vim.lsp.config / vim.lsp.enable API を使った LSP 設定
+[[plugins]]
+repo = 'neovim/nvim-lspconfig'
+on_event = ['BufReadPre', 'BufNewFile']
+lua_source = '''
+  -- 診断表示は入力中のチラつきを抑え、重要度順・ソース名付きで表示する
+  vim.diagnostic.config({
+    update_in_insert = false,
+    severity_sort = true,
+    float = { border = 'rounded', source = true },
+    virtual_text = {
+      format = function(diagnostic)
+        if diagnostic.code then
+          return string.format('%s (%s: %s)', diagnostic.message, diagnostic.source or 'lsp', diagnostic.code)
+        end
+        return string.format('%s (%s)', diagnostic.message, diagnostic.source or 'lsp')
+      end,
+    },
+  })
+
+  -- スニペット展開は vim-vsnip 側で行うため、LSP 側の重複プレースホルダ展開を抑止する
+  local capabilities = vim.lsp.protocol.make_client_capabilities()
+  capabilities.textDocument.completion.completionItem.snippetSupport = false
+  vim.lsp.config('*', { capabilities = capabilities })
+
+  -- LSP アタッチ時にバッファ固有の定義ジャンプ・リネーム・フォーマット等のキーを設定する
+  vim.api.nvim_create_autocmd('LspAttach', {
+    group = vim.api.nvim_create_augroup('UserLspAttach', { clear = true }),
+    callback = function(args)
+      local opts = { silent = true, buffer = args.buf }
+      vim.keymap.set('n', 'gd', vim.lsp.buf.definition, vim.tbl_extend('force', opts, { desc = '定義へ移動' }))
+      vim.keymap.set('n', 'gi', vim.lsp.buf.implementation, vim.tbl_extend('force', opts, { desc = '実装へ移動' }))
+      vim.keymap.set('n', 'gtD', vim.lsp.buf.type_definition, vim.tbl_extend('force', opts, { desc = '型定義へ移動' }))
+      vim.keymap.set('n', 'grf', vim.lsp.buf.references, vim.tbl_extend('force', opts, { desc = '参照一覧' }))
+      vim.keymap.set('n', 'K', function() vim.lsp.buf.hover({ border = 'rounded' }) end, vim.tbl_extend('force', opts, { desc = 'ホバー情報' }))
+      vim.keymap.set('n', '<leader>rn', vim.lsp.buf.rename, vim.tbl_extend('force', opts, { desc = 'シンボルリネーム' }))
+      vim.keymap.set('n', '<leader>ca', vim.lsp.buf.code_action, vim.tbl_extend('force', opts, { desc = 'コードアクション' }))
+      vim.keymap.set('n', '<leader>d', function() vim.diagnostic.open_float({ border = 'rounded' }) end, vim.tbl_extend('force', opts, { desc = '診断詳細を表示' }))
+    end,
+  })
+
+  -- solargraph が PATH に存在する場合のみ有効化する (旧 solargraph.setup の移行)
+  if vim.fn.executable('solargraph') == 1 then
+    vim.lsp.config('solargraph', { single_file_support = true })
+    vim.lsp.enable('solargraph')
+  end
+'''
+
+# 言語サーバ・フォーマッタ等の外部ツールをエディタ内から管理する (:Mason)
+[[plugins]]
+repo = 'mason-org/mason.nvim'
+on_event = ['BufReadPre', 'BufNewFile']
+on_cmd = ['Mason', 'MasonInstall', 'MasonUpdate', 'MasonLog']
+lua_source = '''
+  require('mason').setup({
+    ui = { border = 'rounded' },
+  })
+'''
+
+# Mason で導入した LSP を vim.lsp.enable で自動有効化する (v2 API 対応)
+[[plugins]]
+repo = 'mason-org/mason-lspconfig.nvim'
+depends = ['mason.nvim', 'nvim-lspconfig']
+on_event = ['BufReadPre', 'BufNewFile']
+on_cmd = ['LspInstall', 'LspUninstall']
+lua_source = '''
+  require('mason-lspconfig').setup({
+    automatic_enable = true,
+  })
+'''
+
+# 外部フォーマッタ統合プラグイン (<Space><Space> で整形し、未設定時は LSP 整形へフォールバック)
+[[plugins]]
+repo = 'stevearc/conform.nvim'
+on_event = ['BufReadPre', 'BufNewFile']
+on_cmd = 'ConformInfo'
+lua_add = '''
+  vim.keymap.set({ 'n', 'v' }, '<Space><Space>', function()
+    require('conform').format({ async = true, lsp_format = 'fallback' })
+  end, { silent = true, desc = 'コードを整形する' })
+'''
+lua_source = '''
+  require('conform').setup({
+    formatters_by_ft = {
+      go = { 'gofumpt', 'gofmt' },
+      javascript = { 'prettierd', 'prettier', stop_after_first = true },
+      json = { 'prettierd', 'prettier', stop_after_first = true },
+      lua = { 'stylua' },
+      markdown = { 'prettierd', 'prettier', stop_after_first = true },
+      python = { 'ruff_format', 'black', stop_after_first = true },
+      ruby = { 'rubocop' },
+      rust = { 'rustfmt' },
+      typescript = { 'prettierd', 'prettier', stop_after_first = true },
+    },
+    default_format_opts = {
+      lsp_format = 'fallback',
+    },
+  })
+'''
+
+# ----------------------------------------------------------------------------
+# Git / AI 生成コード差分レビュー支援
+# ----------------------------------------------------------------------------
+
+# サイン列への Git 変更箇所表示とハンク単位の移動・ステージ・プレビューを提供する
+[[plugins]]
+repo = 'lewis6991/gitsigns.nvim'
+on_event = ['BufReadPre', 'BufNewFile']
+lua_source = '''
+  local gs = require('gitsigns')
+  gs.setup({
+    on_attach = function(bufnr)
+      local map = function(mode, lhs, rhs, desc)
+        vim.keymap.set(mode, lhs, rhs, { buffer = bufnr, silent = true, desc = desc })
+      end
+      map('n', ']h', function()
+        if vim.wo.diff then vim.cmd('normal! ]c') else gs.nav_hunk('next') end
+      end, '次の Git 変更箇所へ')
+      map('n', '[h', function()
+        if vim.wo.diff then vim.cmd('normal! [c') else gs.nav_hunk('prev') end
+      end, '前の Git 変更箇所へ')
+      map('n', '<leader>gp', gs.preview_hunk, '変更ハンクをプレビュー')
+      map('n', '<leader>gs', gs.stage_hunk, '変更ハンクをステージ')
+      map('n', '<leader>gr', gs.reset_hunk, '変更ハンクを破棄')
+      map('n', '<leader>gb', function() gs.blame_line({ full = true }) end, '現在行の git blame を表示')
+    end,
+  })
+'''
+
+# 複数ファイルや過去履歴をタブ画面で一覧・差分レビューする (AI による一括変更の確認に便利)
+[[plugins]]
+repo = 'sindrets/diffview.nvim'
+on_cmd = ['DiffviewOpen', 'DiffviewClose', 'DiffviewFileHistory']
+lua_add = '''
+  vim.keymap.set('n', '<leader>gd', '<Cmd>DiffviewOpen<CR>', { silent = true, desc = 'Diffview で差分を開く' })
+  vim.keymap.set('n', '<leader>gh', '<Cmd>DiffviewFileHistory %<CR>', { silent = true, desc = '現在ファイルの変更履歴を開く' })
+'''
+
+# ----------------------------------------------------------------------------
+# AI コーディング統合 (インライン補完 / NES / AI エージェント CLI 連携)
+# ----------------------------------------------------------------------------
+
+# Pure Lua 版 GitHub Copilot (旧 copilot.vim から移行。<C-g> で確定し補完メニューと干渉しない)
+[[plugins]]
+repo = 'zbirenbaum/copilot.lua'
+on_event = 'InsertEnter'
+on_cmd = 'Copilot'
+lua_source = '''
+  require('copilot').setup({
+    panel = { enabled = false },
+    suggestion = {
+      enabled = true,
+      auto_trigger = true,
+      hide_during_completion = true,
+      keymap = {
+        accept = '<C-g>',
+        next = '<M-]>',
+        prev = '<M-[>',
+        dismiss = '<C-x>',
+      },
+    },
+  })
+'''
+
+# Copilot NES (複数行の先読み編集提案) と各種 AI CLI のサイドバー連携を行う
+[[plugins]]
+repo = 'folke/sidekick.nvim'
+on_event = 'UIEnter'
+on_cmd = 'Sidekick'
+lua_source = '''
+  require('sidekick').setup({
+    cli = {
+      watch = true,
+    },
+  })
+  vim.keymap.set('n', '<leader>aa', function() require('sidekick.cli').toggle() end, { silent = true, desc = 'Sidekick AI CLI を開閉' })
+  vim.keymap.set({ 'x', 'n' }, '<leader>at', function() require('sidekick.cli').send({ msg = '{this}' }) end, { silent = true, desc = 'カーソル位置/選択範囲を AI CLI へ送信' })
+  vim.keymap.set({ 'n', 'x' }, '<leader>ap', function() require('sidekick.cli').prompt() end, { silent = true, desc = 'Sidekick プロンプトテンプレートを選択' })
+  vim.keymap.set('n', '<leader>an', function() require('sidekick').nes_jump_or_apply() end, { silent = true, desc = '次の編集提案 (NES) へ移動・適用' })
+'''
+
+# Neovim 内から Claude Code / Codex / Gemini 等の対話型 AI CLI を快適に操作する
+[[plugins]]
+repo = 'lambdalisue/nvim-aibo'
+on_cmd = ['Aibo', 'AiboSend']
+lua_add = '''
+  vim.keymap.set('n', '<leader>ac', '<Cmd>Aibo -opener="botright vsplit" claude<CR>', { silent = true, desc = 'Claude Code を開く' })
+  vim.keymap.set('n', '<leader>aC', '<Cmd>Aibo -opener="botright vsplit" claude --continue<CR>', { silent = true, desc = '前回の Claude Code セッションを再開' })
+  vim.keymap.set('n', '<leader>ax', '<Cmd>Aibo -opener="botright vsplit" codex<CR>', { silent = true, desc = 'Codex CLI を開く' })
+  vim.keymap.set('n', '<leader>ag', '<Cmd>Aibo -opener="botright vsplit" gemini<CR>', { silent = true, desc = 'Gemini CLI を開く' })
+  vim.keymap.set('v', '<leader>as', ":<C-u>'<,'>AiboSend -input<CR>", { silent = true, desc = '選択範囲を Aibo プロンプトへ送信' })
+'''
+lua_source = '''
+  require('aibo').setup({
+    console = {
+      on_attach = function(bufnr)
+        vim.bo[bufnr].buflisted = true
+      end,
+    },
+  })
+  -- Aibo のプロンプト入力バッファでも補完が効くようにする
+  vim.api.nvim_create_autocmd('FileType', {
+    pattern = 'aibo-prompt*',
+    callback = function()
+      pcall(vim.fn['goda_cmp#patch_buffer'], { specialBufferCompletion = true })
+    end,
+  })
+'''

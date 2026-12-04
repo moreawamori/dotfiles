@@ -1,0 +1,104 @@
+# ============================================================================
+# 汎用遅延ロードプラグイン (Vim / Neovim 共通)
+# ============================================================================
+
+# 囲み文字 (括弧やクォート) の追加・削除・置換オペレータ (sa / sd / sr / sc)
+[[plugins]]
+repo = 'rhysd/vim-operator-surround'
+depends = 'vim-operator-user'
+on_map = { n = '<Plug>' }
+hook_add = '''
+  nmap <silent> sa <Plug>(operator-surround-append)a
+  nmap <silent> sd <Plug>(operator-surround-delete)a
+  nmap <silent> sr <Plug>(operator-surround-replace)a
+  nmap <silent> sc <Plug>(operator-surround-replace)a
+'''
+
+# j / k 連打・長押し時のカーソル移動を段階的に加速する
+[[plugins]]
+repo = 'rhysd/accelerated-jk'
+on_map = { n = '<Plug>' }
+hook_add = '''
+  nmap <silent> j <Plug>(accelerated_jk_gj)
+  nmap <silent> k <Plug>(accelerated_jk_gk)
+'''
+
+# 矩形選択 (Ctrl-v) からの I / A 挿入をより直感的に行えるようにする
+[[plugins]]
+repo = 'kana/vim-niceblock'
+on_map = { x = '<Plug>' }
+hook_add = '''
+  xmap I <Plug>(niceblock-I)
+  xmap A <Plug>(niceblock-A)
+'''
+
+# 括弧やクォートの自動閉じ補完 (Vim / Neovim 両対応の軽量プラグイン)
+[[plugins]]
+repo = 'cohama/lexima.vim'
+on_event = 'InsertEnter'
+
+# root 権限が必要なファイルを sudo 経由でシームレスに読み書きする (旧 suda.vim から改名)
+[[plugins]]
+repo = 'lambdalisue/vim-suda'
+on_event = 'BufRead'
+hook_add = '''
+  let g:suda_smart_edit = 1
+'''
+
+# スニペット展開エンジン (<C-k> で展開・ジャンプし goda-cmp の <Tab>/<C-l> と競合させない)
+[[plugins]]
+repo = 'hrsh7th/vim-vsnip'
+depends = 'friendly-snippets'
+on_event = 'InsertEnter'
+on_source = 'goda-cmp.vim'
+hook_add = '''
+  imap <expr> <C-k> vsnip#available(1) ? '<Plug>(vsnip-expand-or-jump)' : '<C-k>'
+  smap <expr> <C-k> vsnip#available(1) ? '<Plug>(vsnip-expand-or-jump)' : '<C-k>'
+  imap <expr> <C-j> vsnip#jumpable(-1) ? '<Plug>(vsnip-jump-prev)' : '<C-j>'
+  smap <expr> <C-j> vsnip#jumpable(-1) ? '<Plug>(vsnip-jump-prev)' : '<C-j>'
+  let g:vsnip_snippet_dir = expand($BASE_DIR . '/../snippets')
+  let g:vsnip_filetypes = {}
+'''
+
+# 主要言語向けの汎用スニペット集 (vim-vsnip と併用)
+[[plugins]]
+repo = 'rafamadriz/friendly-snippets'
+on_source = 'vim-vsnip'
+
+# 編集中ファイルの即時実行ランナー (LaTeX の latexmk 自動クリーン設定を維持)
+[[plugins]]
+repo = 'thinca/vim-quickrun'
+on_cmd = 'QuickRun'
+hook_add = '''
+  let g:quickrun_config = {}
+  let g:quickrun_config['tex'] = {
+        \ 'command': 'latexmk',
+        \ 'outputter': 'error',
+        \ 'outputter/error/success': 'null',
+        \ 'outputter/error/error': 'quickfix',
+        \ 'srcfile': expand('%'),
+        \ 'cmdopt': '-pdfdvi',
+        \ 'hook/sweep/files': [
+        \   '%S:p:r.aux',
+        \   '%S:p:r.bbl',
+        \   '%S:p:r.blg',
+        \   '%S:p:r.dvi',
+        \   '%S:p:r.fdb_latexmk',
+        \   '%S:p:r.fls',
+        \   '%S:p:r.log',
+        \   '%S:p:r.out',
+        \   '%S:p:r.nav',
+        \   '%S:p:r.snm',
+        \   '%S:p:r.toc',
+        \ ],
+        \ 'exec': '%c %o %a %s',
+        \ }
+'''
+
+# LaTeX 編集支援プラグイン (conceal を無効化して数式やコマンドをそのまま表示)
+[[plugins]]
+repo = 'lervag/vimtex'
+on_ft = 'tex'
+hook_add = '''
+  let g:vimtex_syntax_conceal_default = 0
+'''
