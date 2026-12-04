@@ -1,0 +1,32 @@
+# ============================================================================
+# 基本プラグイン設定 (起動時に常時読み込むプラグイン群)
+# ============================================================================
+
+# Go バイナリ通信基盤 (Deno 非依存で Vim/Neovim 双方のプラグインを高速実行する)
+[[plugins]]
+repo = 'Shougo/goda.vim'
+
+# Vim 用のダークカラースキーム (Neovim では neovim.toml の tokyonight を使用)
+[[plugins]]
+repo = 'cocopon/iceberg.vim'
+if = '!has("nvim")'
+merged = false
+hook_source = '''
+  colorscheme iceberg
+'''
+
+# Vim 用の軽量ステータスライン (Neovim では lualine.nvim を使用)
+[[plugins]]
+repo = 'itchyny/lightline.vim'
+if = '!has("nvim")'
+hook_add = '''
+  source $BASE_DIR/lightline.rc.vim
+'''
+
+# 日本語版 Vim ヘルプドキュメント
+[[plugins]]
+repo = 'vim-jp/vimdoc-ja'
+
+# 自作・拡張オペレータ定義用ライブラリ (vim-operator-surround 等が依存)
+[[plugins]]
+repo = 'kana/vim-operator-user'

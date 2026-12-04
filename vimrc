@@ -1,79 +1,51 @@
-set encoding=utf-8
+" ============================================================================
+" Vim / Neovim 共通エントリーポイント
+" ============================================================================
+
+" Neovim は内部文字コードが UTF-8 固定のため、Vim のみ encoding を設定する
+if !has('nvim')
+  set encoding=utf-8
+endif
 scriptencoding utf-8
 
 if &compatible
   set nocompatible
 endif
 
+" 設定全体で共通利用する autocmd グループを初期化する
+augroup MyAutoCmd
+  autocmd!
+augroup END
+
 if has('nvim')
-  " https://zenn.dev/kawarimidoll/articles/19bfc63e1c218c
-  "lua if vim.loader then vim.loader.enable() end
+  " Neovim 0.9+ の Lua バイトコードキャッシュを有効化して起動を高速化する
+  lua if vim.loader then vim.loader.enable() end
 endif
 
+" キャッシュディレクトリを準備する
 let $CACHE = expand('~/.cache')
 if !isdirectory($CACHE)
   call mkdir($CACHE, 'p')
 endif
 
-" load secret_dein
-source ~/.vim/rc/secret_dein.rc.vim
+" シンボリックリンク経由でも dotfiles 側の vim/rc を確実に参照できるようにする
+let s:vimrc_dir = resolve(expand('<sfile>:p:h'))
+let $BASE_DIR = isdirectory(s:vimrc_dir . '/vim/rc')
+      \ ? s:vimrc_dir . '/vim/rc'
+      \ : expand('~/.vim/rc')
 
-" Load dein.
-if &runtimepath !~# '/dein.vim'
-  let s:dein_dir = fnamemodify('dein.vim', ':p')
-  if !isdirectory(s:dein_dir)
-    let s:dein_dir = $CACHE . '/dein/repos/github.com/Shougo/dein.vim'
-    if !isdirectory(s:dein_dir)
-      execute '!git clone https://github.com/Shougo/dein.vim' s:dein_dir
-    endif
+" 環境固有の秘密設定があれば安全に読み込む（存在しなくてもエラーにしない）
+for s:secret in ['secret.rc.vim', 'secret_dein.rc.vim']
+  let s:secret_path = expand($BASE_DIR . '/' . s:secret)
+  if filereadable(s:secret_path)
+    execute 'source' fnameescape(s:secret_path)
   endif
-  execute 'set runtimepath^=' . substitute(
-        \ fnamemodify(s:dein_dir, ':p') , '[/\\]$', '', '')
-endif
+endfor
 
-let g:dein#auto_recache = v:true
-let g:dein#lazy_rplugins = v:true
-let g:dein#install_progress_type = 'title'
-let g:dein#enable_notification = v:true
-" let g:dein#notification_icon = '~/.vim/signs/warn.png'
-let g:dein#install_log_filename = '~/dein.log'
-
-let s:path = $CACHE . '/dein'
-
-if dein#min#load_state(s:path)
-  let g:dein#inline_vimrcs = ['init.rc.vim', 'option.rc.vim','mapping.rc.vim']
-
-  if has('nvim')
-    call add(g:dein#inline_vimrcs, 'neovim.rc.vim')
-  endif
-
-  let s:base_dir = expand('~/.vim/rc/', ':h')
-  call map(g:dein#inline_vimrcs, { _, val -> s:base_dir . val })
-
-  let s:dein_toml = '~/.vim/rc/dein.toml'
-  let s:dein_lazy_toml = '~/.vim/rc/dein_lazy.toml'
-  let s:dein_ft_toml = '~/.vim/rc/dein_ft.toml'
-  let s:dein_ddc_toml = '~/.vim/rc/dein_ddc.toml'
-  let s:dein_ddu_toml = '~/.vim/rc/dein_ddu.toml'
-  let s:dein_nvim_toml = '~/.vim/rc/dein_nvim.toml'
-
-  call dein#begin(s:path, [
-        \ expand('<sfile>'), s:dein_toml, s:dein_lazy_toml
-        \ ])
-
-  call dein#load_toml(s:dein_toml, #{lazy: 0})
-  call dein#load_toml(s:dein_lazy_toml, #{lazy : 1})
-  call dein#load_toml(s:dein_ddc_toml, #{lazy : 1})
-  call dein#load_toml(s:dein_ddu_toml, #{lazy : 1})
-  call dein#load_toml(s:dein_nvim_toml, #{lazy : 1})
-  call dein#load_toml(s:dein_ft_toml)
-
-  call dein#end()
-  call dein#save_state()
-endif
+" プラグインマネージャー (goda-pm.vim) と各種設定を読み込む
+execute 'source' fnameescape(expand($BASE_DIR . '/goda-pm.vim'))
 
 syntax enable
 filetype plugin indent on
-filetype detect
 
 set secure

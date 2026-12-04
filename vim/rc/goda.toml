@@ -1,0 +1,115 @@
+# ============================================================================
+# Go ベースプラグイン群 (denops 系プラグインの後継として高速・Deno 非依存で動作)
+# ============================================================================
+
+# プラグインマネージャー本体 (ブートストラップ側で rtp 追加済みのため更新管理のみ登録)
+[[plugins]]
+repo = 'Shougo/goda-pm.vim'
+rtp = ''
+lazy = false
+depends = []
+
+# 遅延ロード拡張 (on_* による起動時スクリプトを実行するため非遅延で読み込む)
+[[plugins]]
+repo = 'Shougo/goda-pm-ext-lazy.vim'
+lazy = false
+depends = []
+
+# 高機能ポップアップメニュー UI (補完メニューやプレビューウィンドウの描画に使用)
+[[plugins]]
+repo = 'Shougo/pum.vim'
+depends = []
+hook_source = '''
+  call pum#set_option(#{
+        \   auto_confirm_time: 0,
+        \   auto_select: v:false,
+        \   border: has('nvim') ? 'rounded' : 'single',
+        \   commit_characters: ['.'],
+        \   max_height: 15,
+        \   max_width: 80,
+        \   padding: v:false,
+        \   preview: v:true,
+        \   preview_width: 80,
+        \   use_setline: !has('nvim'),
+        \ })
+'''
+
+# Go 製補完フレームワーク (旧 ddc.vim の後継、更新時にバイナリを自動再ビルド)
+[[plugins]]
+repo = 'Shougo/goda-cmp.vim'
+depends = ['goda.vim', 'pum.vim']
+on_event = ['InsertEnter', 'CmdlineEnter']
+on_source = 'goda-term.vim'
+hooks_file = '$BASE_DIR/goda-cmp.vim'
+hook_post_update = '''
+  call goda_cmp#build()
+'''
+
+# goda-cmp 用 pum.vim UI バックエンド
+[[plugins]]
+repo = 'Shougo/goda-cmp-ui-pum.vim'
+depends = 'pum.vim'
+on_source = 'goda-cmp.vim'
+
+# goda-cmp 用インライン UI バックエンド (候補が 1 件のときにゴースト表示)
+[[plugins]]
+repo = 'Shougo/goda-cmp-ui-inline.vim'
+on_source = 'goda-cmp.vim'
+
+# goda-cmp 用ネイティブポップアップ UI バックエンド
+[[plugins]]
+repo = 'Shougo/goda-cmp-ui-native.vim'
+on_source = 'goda-cmp.vim'
+
+# Go 製ファジーファインダー & ファイラー (旧 ddu.vim の後継)
+[[plugins]]
+repo = 'Shougo/goda-fi.vim'
+hooks_file = '$BASE_DIR/goda-fi.vim'
+hook_post_update = '''
+  call goda_fi#build()
+'''
+
+# goda-fi 用ファジーファインダー UI (旧 ddu-ui-ff の後継)
+[[plugins]]
+repo = 'Shougo/goda-fi-ui-ff.vim'
+on_source = 'goda-fi.vim'
+
+# goda-fi 用ファイラー UI (旧 ddu-ui-filer の後継)
+[[plugins]]
+repo = 'Shougo/goda-fi-ui-filer.vim'
+on_source = 'goda-fi.vim'
+
+# Go 製バイナリエディタ (旧 vinarise.vim の後継、ELF/ZIP 解析対応)
+[[plugins]]
+repo = 'Shougo/goda-hex.vim'
+hooks_file = '$BASE_DIR/goda-hex.vim'
+hook_post_update = '''
+  call goda_hex#build()
+'''
+
+# Go 製ターミナル / シェル統合プラグイン (Vim/Neovim 両対応)
+[[plugins]]
+repo = 'Shougo/goda-term.vim'
+hooks_file = '$BASE_DIR/goda-term.vim'
+hook_post_update = '''
+  call goda_term#build()
+'''
+
+# goda-term 用バッファ型シェル UI
+[[plugins]]
+repo = 'Shougo/goda-term-ui-shell.vim'
+on_source = 'goda-term.vim'
+
+# goda-term 用組込ターミナル UI
+[[plugins]]
+repo = 'Shougo/goda-term-ui-terminal.vim'
+on_source = 'goda-term.vim'
+
+# Go 製リアルタイムブラウザプレビューア (旧 previm + open-browser.vim の後継、Markdown/AsciiDoc/reST 対応)
+[[plugins]]
+repo = 'raa0121/goda-preview.vim'
+on_ft = ['markdown', 'asciidoc', 'rst', 'textile']
+on_cmd = ['GodaPreviewOpen', 'GodaPreviewClose', 'GodaPreviewRefresh', 'GodaPreviewBuild']
+hook_post_update = '''
+  call goda_preview#build()
+'''
