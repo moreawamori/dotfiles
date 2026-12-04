@@ -29,6 +29,71 @@ call s:goda_pm_init_plugin('Shougo/goda.vim')
 " Go 製のプラグイン管理設定モジュール (main.go) の配置先を指定する
 let g:goda_pm#config_dir = expand($BASE_DIR . '/goda-pm')
 
+" エディタのバージョン文字列を取得する（アップグレード時の古いステート破棄判定用）
+function! s:detect_editor_version() abort
+  if has('nvim')
+    return matchstr(execute('version'), 'NVIM\s\+\zs\S\+')
+  endif
+  return string(v:versionlong)
+endfunction
+
+" AppImage 起動ごとに変わる /tmp/.mount_* パスやエディタ更新時の古いステートを自動補正する
+function! s:sync_startup_runtime(base_path) abort
+  let state_name = fnamemodify(v:progname, ':r')
+  let state_dir = a:base_path . '/' . state_name
+  let startup_file = state_dir . '/startup.vim'
+  let state_file = state_dir . '/state.vim'
+  let version_file = state_dir . '/editor_version'
+  let current_version = s:detect_editor_version()
+
+  " エディタのバージョンが変わっていたら古いステートを破棄して再生成させる
+  if filereadable(version_file) && get(readfile(version_file), 0, '') !=# current_version
+    call delete(startup_file)
+    call delete(state_file)
+  endif
+  if isdirectory(state_dir)
+    call writefile([current_version], version_file)
+  endif
+
+  if !filereadable(startup_file)
+    return
+  endif
+
+  let lines = readfile(startup_file)
+  let current_runtime = substitute(goda_pm#util#_substitute_path($VIMRUNTIME), '[/\\]$', '', '')
+  let changed = v:false
+  let found_rtp = v:false
+
+  for i in range(len(lines))
+    if lines[i] =~# '^let &runtimepath = '
+      let found_rtp = v:true
+      " AppImage (/tmp/.mount_*) は毎回マウント先が変わるため、現在のマウント先へ即時書き換える
+      if current_runtime =~# '^/tmp/\.mount_'
+        let mount_root = matchstr(current_runtime, '^/tmp/\.mount_[^/]\+')
+        let updated = substitute(lines[i], '/tmp/\.mount_[^/,''"]\+', mount_root, 'g')
+        if updated !=# lines[i]
+          let lines[i] = updated
+          let changed = v:true
+        endif
+      endif
+
+      " 書き換え後も現在の $VIMRUNTIME が含まれない場合はステート自体を再生成させる
+      if stridx(lines[i], current_runtime) < 0
+        call delete(startup_file)
+        call delete(state_file)
+        return
+      endif
+      break
+    endif
+  endfor
+
+  if changed && found_rtp
+    call writefile(lines, startup_file)
+  endif
+endfunction
+
+call s:sync_startup_runtime(s:goda_pm_base)
+
 " キャッシュ済みステートの読み込みに失敗した場合（初回起動や更新後）に再生成する
 if goda_pm#min#load_state(s:goda_pm_base)
   call s:goda_pm_init_plugin('Shougo/goda-pm-ext-lazy.vim')
@@ -48,9 +113,13 @@ if goda_pm#min#load_state(s:goda_pm_base)
         \ | call goda_pm#make_state(s:goda_pm_base)
 endif
 
-" ステート生成完了を通知する
+" ステート生成完了を通知し、現在のエディタバージョンを記録する
 autocmd MyAutoCmd User GodaPm:makeStatePost
-      \ : echohl MoreMsg
+      \ : let s:vdir = s:goda_pm_base . '/' . fnamemodify(v:progname, ':r')
+      \ | if isdirectory(s:vdir)
+      \ |   call writefile([s:detect_editor_version()], s:vdir . '/editor_version')
+      \ | endif
+      \ | echohl MoreMsg
       \ | echomsg 'goda-pm: ステート生成が完了しました (:GodaPmInstall で未導入プラグインを取得できます)'
       \ | echohl NONE
 

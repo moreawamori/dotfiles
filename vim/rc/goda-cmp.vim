@@ -10,38 +10,46 @@ let g:goda_cmp#config_dir = expand($BASE_DIR . '/goda-cmp')
 autocmd MyAutoCmd BufWritePost */goda-cmp/*.go call goda_cmp#build()
 
 " コマンドライン補完の開始・終了時にバッファ設定を退避/復元する
+" ※ 例外発生時でも : によるコマンド入力を妨げないよう try/catch で保護する
 function! GodaCmpCommandlinePre(mode) abort
   if exists('b:prev_buffer_config')
     return
   endif
-  let b:prev_buffer_config = goda_cmp#get_buffer()
+  try
+    let b:prev_buffer_config = goda_cmp#get_buffer()
 
-  if a:mode ==# ':'
-    call goda_cmp#patch_buffer(#{
-          \   sourceOptions: #{
-          \     _: #{ keywordPattern: '(~\w+)?[0-9a-zA-Z_:#*/.-]*' },
-          \   },
-          \ })
-  endif
+    if a:mode ==# ':'
+      call goda_cmp#patch_buffer(#{
+            \   sourceOptions: #{
+            \     _: #{ keywordPattern: '(~\w+)?[0-9a-zA-Z_:#*/.-]*' },
+            \   },
+            \ })
+    endif
 
-  autocmd MyAutoCmd User GodaCmpCmdlineLeave ++once call GodaCmpCommandlinePost()
-  call goda_cmp#enable_cmdline()
+    autocmd MyAutoCmd User GodaCmpCmdlineLeave ++once call GodaCmpCommandlinePost()
+    call goda_cmp#enable_cmdline()
+  catch
+    unlet! b:prev_buffer_config
+  endtry
 endfunction
 
 function! GodaCmpCommandlinePost() abort
   if exists('b:prev_buffer_config')
-    call goda_cmp#set_buffer(b:prev_buffer_config)
+    try
+      call goda_cmp#set_buffer(b:prev_buffer_config)
+    catch
+    endtry
     unlet b:prev_buffer_config
   endif
 endfunction
-
-" コマンドライン開始時に goda-cmp 補完を有効化する
-nnoremap : <Cmd>call GodaCmpCommandlinePre(':')<CR>:
-nnoremap ? <Cmd>call GodaCmpCommandlinePre('/')<CR>?
-xnoremap : <Cmd>call GodaCmpCommandlinePre(':')<CR>:
 " }}}
 
 " hook_source {{{
+" プラグイン読み込み後にのみ : / ? のコマンドライン補完フックを有効化する
+nnoremap : <Cmd>call GodaCmpCommandlinePre(':')<CR>:
+nnoremap ? <Cmd>call GodaCmpCommandlinePre('/')<CR>?
+xnoremap : <Cmd>call GodaCmpCommandlinePre(':')<CR>:
+
 " 他の組込補完と衝突した際に pum.vim 側の表示を閉じる
 autocmd MyAutoCmd CompleteChanged *
       \ if pum#visible() | call goda_cmp#hide() | call pum#close() | endif
