@@ -99,7 +99,6 @@ func main() {
 				"split":          "no",
 				"sort":           "filename",
 				"sortTreesFirst": true,
-				"toggle":         true,
 			},
 		},
 		SourceOptions: map[string]fi.SourceOptions{
