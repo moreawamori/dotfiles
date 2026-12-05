@@ -348,12 +348,17 @@ on_event = 'UIEnter'
 on_cmd = 'Sidekick'
 lua_source = '''
   require('sidekick').setup({
+    -- Copilot 無料枠を温存したい場合は enabled = false に変更する
+    nes = { enabled = true },
     cli = {
       watch = true,
       mux = {
         backend = 'tmux',
         -- tmux セッション内でのみ永続化を有効化し、Neovim 再起動後も会話を維持する
         enabled = vim.fn.executable('tmux') == 1 and vim.env.TMUX ~= nil,
+      },
+      tools = {
+        agy = { cmd = { 'agy' } },
       },
     },
   })
@@ -363,9 +368,8 @@ lua_source = '''
   -- Terminal モードからもトグル・フォーカス移動できるようにする
   vim.keymap.set({ 'n', 't', 'i', 'x' }, '<C-.>', function() cli().focus() end, { silent = true, desc = 'Sidekick AI CLI にフォーカス' })
   vim.keymap.set({ 'n', 't', 'x' }, '<leader>aa', function() cli().toggle() end, { silent = true, desc = 'Sidekick AI CLI を開閉' })
-  vim.keymap.set('n', '<leader>ac', function() cli().toggle({ name = 'claude', focus = true }) end, { silent = true, desc = 'Claude Code を開閉' })
-  vim.keymap.set('n', '<leader>ax', function() cli().toggle({ name = 'codex', focus = true }) end, { silent = true, desc = 'Codex CLI を開閉' })
   vim.keymap.set('n', '<leader>ag', function() cli().toggle({ name = 'agy', focus = true }) end, { silent = true, desc = 'Antigravity を開閉' })
+  vim.keymap.set('n', '<leader>ac', function() cli().toggle({ name = 'claude', focus = true }) end, { silent = true, desc = 'Claude Code を開閉' })
   vim.keymap.set('n', '<leader>as', function() cli().select({ filter = { installed = true } }) end, { silent = true, desc = '導入済み AI CLI を選択' })
   vim.keymap.set('n', '<leader>ad', function() cli().close() end, { silent = true, desc = 'AI CLI セッションを閉じる' })
   vim.keymap.set({ 'x', 'n' }, '<leader>at', function() cli().send({ msg = '{this}' }) end, { silent = true, desc = 'カーソル位置/選択範囲を送信' })
