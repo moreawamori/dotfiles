@@ -43,7 +43,34 @@ lua_source = '''
       lualine_a = { 'mode' },
       lualine_b = { 'branch', 'diff', 'diagnostics' },
       lualine_c = { { 'filename', path = 1 } },
-      lualine_x = { 'encoding', 'fileformat', 'filetype' },
+      lualine_x = {
+        {
+          function()
+            local ok, status = pcall(require, 'sidekick.status')
+            if not ok then return '' end
+            local st = status.get()
+            if not st then return '' end
+            if st.kind == 'Error' then return '󰚩 Err' end
+            if st.busy then return '󰚩 ...' end
+            return '󰚩 AI'
+          end,
+          cond = function() return package.loaded['sidekick.status'] ~= nil end,
+        },
+        {
+          function()
+            local clients = vim.lsp.get_clients({ bufnr = 0 })
+            local names = {}
+            for _, c in ipairs(clients) do
+              if c.name ~= 'copilot' then table.insert(names, c.name) end
+            end
+            if #names == 0 then return '' end
+            return ' ' .. table.concat(names, ',')
+          end,
+        },
+        'encoding',
+        'fileformat',
+        'filetype',
+      },
       lualine_y = { 'progress' },
       lualine_z = { 'location' },
     },
@@ -87,6 +114,7 @@ lua_source = '''
     { '<Space>', group = 'ファイラー / ツール' },
     { '<Space>c', group = 'カレントファイル操作' },
     { '<leader>a', group = 'AI アシスタント (Sidekick)' },
+    { '<leader>d', group = '診断 / シンボル (LSP)' },
     { '<leader>g', group = 'Git / 差分レビュー' },
     { 's', group = 'ウィンドウ / ファインダー' },
   })
@@ -160,6 +188,31 @@ lua_source = '''
   end, { desc = '主要な Treesitter パーサを一括インストールする' })
 '''
 
+# Treesitter 構文ベーステキストオブジェクト (af/if/ac/ic/aa/ia + sidekick の {function}/{class} 対応)
+[[plugins]]
+repo = 'nvim-treesitter/nvim-treesitter-textobjects'
+rev = 'main'
+depends = 'nvim-treesitter'
+on_event = ['BufReadPre', 'BufNewFile']
+lua_source = '''
+  require('nvim-treesitter-textobjects').setup({
+    select = { lookahead = true },
+    move = { set_jumps = true },
+  })
+  local ts_select = require('nvim-treesitter-textobjects.select')
+  local function map_to(lhs, query, desc)
+    vim.keymap.set({ 'x', 'o' }, lhs, function()
+      ts_select.select_textobject(query, 'textobjects')
+    end, { desc = desc })
+  end
+  map_to('af', '@function.outer', '関数全体を選択')
+  map_to('if', '@function.inner', '関数内部を選択')
+  map_to('ac', '@class.outer', 'クラス全体を選択')
+  map_to('ic', '@class.inner', 'クラス内部を選択')
+  map_to('aa', '@parameter.outer', '引数全体を選択')
+  map_to('ia', '@parameter.inner', '引数内部を選択')
+'''
+
 # ----------------------------------------------------------------------------
 # LSP / Mason / フォーマッタ
 # ----------------------------------------------------------------------------
@@ -203,7 +256,18 @@ lua_source = '''
       vim.keymap.set('n', 'gd', vim.lsp.buf.definition, vim.tbl_extend('force', opts, { desc = '定義へ移動' }))
       vim.keymap.set('n', 'gi', vim.lsp.buf.implementation, vim.tbl_extend('force', opts, { desc = '実装へ移動' }))
       vim.keymap.set('n', 'gtD', vim.lsp.buf.type_definition, vim.tbl_extend('force', opts, { desc = '型定義へ移動' }))
-      vim.keymap.set('n', 'grf', vim.lsp.buf.references, vim.tbl_extend('force', opts, { desc = '参照一覧' }))
+      vim.keymap.set('n', 'grf', function()
+        local ok, snacks = pcall(require, 'snacks')
+        if ok and snacks.picker then snacks.picker.lsp_references() else vim.lsp.buf.references() end
+      end, vim.tbl_extend('force', opts, { desc = '参照一覧 (Picker)' }))
+      vim.keymap.set('n', '<leader>ds', function()
+        local ok, snacks = pcall(require, 'snacks')
+        if ok and snacks.picker then snacks.picker.lsp_symbols() else vim.lsp.buf.document_symbol() end
+      end, vim.tbl_extend('force', opts, { desc = 'ファイル内シンボル一覧' }))
+      vim.keymap.set('n', '<leader>dd', function()
+        local ok, snacks = pcall(require, 'snacks')
+        if ok and snacks.picker then snacks.picker.diagnostics() else vim.diagnostic.setqflist() end
+      end, vim.tbl_extend('force', opts, { desc = 'プロジェクト全体の診断一覧' }))
       vim.keymap.set('n', 'K', function() vim.lsp.buf.hover({ border = 'rounded' }) end, vim.tbl_extend('force', opts, { desc = 'ホバー情報' }))
       vim.keymap.set('n', '<leader>rn', vim.lsp.buf.rename, vim.tbl_extend('force', opts, { desc = 'シンボルリネーム' }))
       vim.keymap.set('n', '<leader>ca', vim.lsp.buf.code_action, vim.tbl_extend('force', opts, { desc = 'コードアクション' }))
