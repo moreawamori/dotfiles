@@ -46,6 +46,8 @@ func main() {
 	b.AddSource(register.New())
 	b.AddSource(pathhistory.New())
 	b.AddSource(pmfi.New())
+	b.AddSource(newGitStatusSource())
+	b.AddSource(newGitBranchSource())
 	b.AddSource(rg.New(rg.Params{
 		Args:     []string{"--smart-case", "--json"},
 		Category: true,
@@ -81,6 +83,8 @@ func main() {
 	b.AddKind(kindfile.New())
 	b.AddKind(word.New())
 	b.AddKind(url.New())
+	b.AddKind(newGitStatusKind())
+	b.AddKind(newGitBranchKind())
 	b.AddColumn(filename.New(filename.DefaultParams()))
 
 	// tabopen を open アクションのエイリアスとして登録する
@@ -133,7 +137,9 @@ func main() {
 		KindOptions: map[string]fi.KindOptions{
 			"file": {DefaultAction: "open"},
 			"word": {DefaultAction: "append"},
-			"url":  {DefaultAction: "browse"},
+			"url":       {DefaultAction: "browse"},
+			"gitstatus": {DefaultAction: "toggleStage"},
+			"gitbranch": {DefaultAction: "switch"},
 		},
 		ActionOptions: map[string]fi.ActionOptions{
 			"tabopen":      {Quit: new(false)},

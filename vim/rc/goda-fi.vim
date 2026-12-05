@@ -79,6 +79,49 @@ nnoremap <silent> ;b <Cmd>call goda_fi#start(#{ name: 'buffers', sources: ['buff
 nnoremap <silent> ;r <Cmd>call goda_fi#start(#{ name: 'register', sources: ['register'] })<CR>
 nnoremap <silent> ;p <Cmd>call goda_fi#start(#{ name: 'plugins', sources: ['goda_pm'] })<CR>
 
+" <leader>gg / <leader>gB: Git ステータス (o でハンク展開 + 横並び Diff プレビュー) / ブランチ切替
+nnoremap <silent> <leader>gg <Cmd>call goda_fi#start(#{
+      \   name: 'git-status',
+      \   sources: ['gitstatus'],
+      \   resume: v:false,
+      \   uiParams: #{
+      \     ff: #{
+      \       displayTree: v:true,
+      \       split: has('nvim') ? 'floating' : 'horizontal',
+      \       winRow: 2,
+      \       winCol: 3,
+      \       winWidth: '&columns * 42 / 100',
+      \       winHeight: '&lines - 8',
+      \       floatingTitle: ' Git Status (o:ハンク展開 s/Enter:Stage C:Commit a:操作) ',
+      \       previewFloating: has('nvim') ? v:true : v:false,
+      \       previewSplit: 'vertical',
+      \       previewWidth: '&columns * 50 / 100',
+      \       previewHeight: '&lines - 8',
+      \       previewFloatingTitle: ' Diff Preview ',
+      \     },
+      \   },
+      \ })<CR>
+nnoremap <silent> <leader>gB <Cmd>call goda_fi#start(#{
+      \   name: 'git-branch',
+      \   sources: ['gitbranch'],
+      \   resume: v:false,
+      \   uiParams: #{
+      \     ff: #{
+      \       split: has('nvim') ? 'floating' : 'horizontal',
+      \       winRow: 2,
+      \       winCol: 3,
+      \       winWidth: '&columns * 42 / 100',
+      \       winHeight: '&lines - 8',
+      \       floatingTitle: ' Git Branch (Enter:切替 a:作成/削除) ',
+      \       previewFloating: has('nvim') ? v:true : v:false,
+      \       previewSplit: 'vertical',
+      \       previewWidth: '&columns * 50 / 100',
+      \       previewHeight: '&lines - 8',
+      \       previewFloatingTitle: ' Git Log ',
+      \     },
+      \   },
+      \ })<CR>
+
 " <Space>f / <Space>cf: ファイラーをカレントまたは編集中ファイルのディレクトリで開く
 nnoremap <silent> <Space>f <Cmd>call goda_fi#start(#{
       \   name: 'filer-' . win_getid(),
@@ -179,6 +222,8 @@ nnoremap <buffer> v <Cmd>call goda_fi#ui#do_action('itemAction', #{ name: 'open'
 nnoremap <buffer> t <Cmd>call goda_fi#ui#do_action('itemAction', #{ name: 'tabopen' })<CR>
 nnoremap <buffer> r <Cmd>call goda_fi#ui#do_action('itemAction', #{ name: 'quickfix' })<CR>
 nnoremap <buffer> yy <Cmd>call goda_fi#ui#do_action('itemAction', #{ name: 'yank' })<CR>
+nnoremap <buffer> s <Cmd>call goda_fi#ui#do_action('itemAction', #{ name: 'toggleStage' })<CR>
+nnoremap <buffer> C <Cmd>call goda_fi#ui#do_action('itemAction', #{ name: 'commit' })<CR>
 nnoremap <buffer> gr <Cmd>call GodaFiGrepItem()<CR>
 xnoremap <silent><buffer> <Space> <Cmd>call goda_fi#ui#do_action('toggleSelectItem')<CR>
 " }}}
