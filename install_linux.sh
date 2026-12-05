@@ -75,4 +75,4 @@ cargo install fd-find
 cargo install tree-sitter-cli
 cargo install cargo-update
 
-echo "Done! 初回 Neovim 起動後、自動で plugin state が生成されたら :GodaPmInstall を実行してください。"
+echo "Done! 初回 Neovim 起動でステート生成後、一度 Neovim を再起動して :GodaPmInstall → :GodaPmMakeState を実行してください。"

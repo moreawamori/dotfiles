@@ -123,7 +123,7 @@ func configure(b *cmp.Builder) {
 		Sources:     commonSources,
 		PostFilters: []string{"sorterglobal"},
 		CmdlineSources: map[string][]string{
-			":": {"cmdline", "cmdlinehistory", "around", "register"},
+			":": {"cmdline", "cmdlinehistory", "register"},
 			">": {"input", "cmdlinehistory", "file", "around"},
 			"/": {"around", "line"},
 			"?": {"around", "line"},
@@ -155,8 +155,9 @@ func configure(b *cmp.Builder) {
 				MinAutoCompleteLength:  new(1),
 			},
 			"cmdlinehistory": {
-				Mark:    "Hist",
-				Sorters: []string{},
+				Mark:     "Hist",
+				Matchers: []string{"matcherhead"},
+				Sorters:  []string{},
 			},
 			"file": {
 				Mark:                   "F",

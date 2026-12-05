@@ -84,9 +84,21 @@ lua_source = '''
     delay = 400,
   })
   wk.add({
-    { '<leader>a', group = 'AI アシスタント' },
+    { '<Space>', group = 'ファイラー / ツール' },
+    { '<Space>c', group = 'カレントファイル操作' },
+    { '<leader>a', group = 'AI アシスタント (Sidekick)' },
     { '<leader>g', group = 'Git / 差分レビュー' },
     { 's', group = 'ウィンドウ / ファインダー' },
+  })
+'''
+
+# sidekick.nvim のツール/プロンプト選択 UI を快適にするため picker のみ最小構成で有効化
+[[plugins]]
+repo = 'folke/snacks.nvim'
+on_event = 'UIEnter'
+lua_source = '''
+  require('snacks').setup({
+    picker = { enabled = true },
   })
 '''
 
@@ -228,15 +240,20 @@ lua_source = '''
   })
 '''
 
-# 外部フォーマッタ統合プラグイン (<Space><Space> で整形し、未設定時は LSP 整形へフォールバック)
+# 外部フォーマッタ統合プラグイン ([Space]<Space> で整形し、未設定時は LSP 整形へフォールバック)
 [[plugins]]
 repo = 'stevearc/conform.nvim'
 on_event = ['BufReadPre', 'BufNewFile']
 on_cmd = 'ConformInfo'
 lua_add = '''
-  vim.keymap.set({ 'n', 'v' }, '<Space><Space>', function()
-    require('conform').format({ async = true, lsp_format = 'fallback' })
-  end, { silent = true, desc = 'コードを整形する' })
+  local function format_code()
+    pcall(vim.fn['goda_pm#source'], 'conform.nvim')
+    local ok, conform = pcall(require, 'conform')
+    if ok then
+      conform.format({ async = true, lsp_format = 'fallback' })
+    end
+  end
+  vim.keymap.set({ 'n', 'v' }, '<Space><Space>', format_code, { silent = true, desc = 'コードを整形する' })
 '''
 lua_source = '''
   require('conform').setup({
@@ -296,13 +313,14 @@ lua_add = '''
 '''
 
 # ----------------------------------------------------------------------------
-# AI コーディング統合 (インライン補完 / NES / AI エージェント CLI 連携)
+# AI コーディング統合 (Copilot インライン補完 + Sidekick NES / AI CLI 統合)
 # ----------------------------------------------------------------------------
 
-# Pure Lua 版 GitHub Copilot (旧 copilot.vim から移行。<C-g> で確定し補完メニューと干渉しない)
+# Pure Lua 版 GitHub Copilot
+# ※ sidekick.nvim の NES が起動直後から内蔵 Copilot LSP を認識できるよう BufReadPre/BufNewFile で読込
 [[plugins]]
 repo = 'zbirenbaum/copilot.lua'
-on_event = 'InsertEnter'
+on_event = ['BufReadPre', 'BufNewFile']
 on_cmd = 'Copilot'
 lua_source = '''
   require('copilot').setup({
@@ -315,53 +333,43 @@ lua_source = '''
         accept = '<C-g>',
         next = '<M-]>',
         prev = '<M-[>',
-        dismiss = '<C-x>',
+        dismiss = '<C-]>',
       },
     },
   })
 '''
 
-# Copilot NES (複数行の先読み編集提案) と各種 AI CLI のサイドバー連携を行う
+# Copilot NES (複数行の先読み編集提案) と Claude / Codex / Gemini 等の AI CLI 統合を一本化
 [[plugins]]
 repo = 'folke/sidekick.nvim'
+depends = 'snacks.nvim'
 on_event = 'UIEnter'
 on_cmd = 'Sidekick'
 lua_source = '''
   require('sidekick').setup({
     cli = {
       watch = true,
+      mux = {
+        backend = 'tmux',
+        -- tmux セッション内でのみ永続化を有効化し、Neovim 再起動後も会話を維持する
+        enabled = vim.fn.executable('tmux') == 1 and vim.env.TMUX ~= nil,
+      },
     },
   })
-  vim.keymap.set('n', '<leader>aa', function() require('sidekick.cli').toggle() end, { silent = true, desc = 'Sidekick AI CLI を開閉' })
-  vim.keymap.set({ 'x', 'n' }, '<leader>at', function() require('sidekick.cli').send({ msg = '{this}' }) end, { silent = true, desc = 'カーソル位置/選択範囲を AI CLI へ送信' })
-  vim.keymap.set({ 'n', 'x' }, '<leader>ap', function() require('sidekick.cli').prompt() end, { silent = true, desc = 'Sidekick プロンプトテンプレートを選択' })
-  vim.keymap.set('n', '<leader>an', function() require('sidekick').nes_jump_or_apply() end, { silent = true, desc = '次の編集提案 (NES) へ移動・適用' })
-'''
 
-# Neovim 内から Claude Code / Codex / Gemini 等の対話型 AI CLI を快適に操作する
-[[plugins]]
-repo = 'lambdalisue/nvim-aibo'
-on_cmd = ['Aibo', 'AiboSend']
-lua_add = '''
-  vim.keymap.set('n', '<leader>ac', '<Cmd>Aibo -opener="botright vsplit" claude<CR>', { silent = true, desc = 'Claude Code を開く' })
-  vim.keymap.set('n', '<leader>aC', '<Cmd>Aibo -opener="botright vsplit" claude --continue<CR>', { silent = true, desc = '前回の Claude Code セッションを再開' })
-  vim.keymap.set('n', '<leader>ax', '<Cmd>Aibo -opener="botright vsplit" codex<CR>', { silent = true, desc = 'Codex CLI を開く' })
-  vim.keymap.set('n', '<leader>ag', '<Cmd>Aibo -opener="botright vsplit" gemini<CR>', { silent = true, desc = 'Gemini CLI を開く' })
-  vim.keymap.set('v', '<leader>as', ":<C-u>'<,'>AiboSend -input<CR>", { silent = true, desc = '選択範囲を Aibo プロンプトへ送信' })
-'''
-lua_source = '''
-  require('aibo').setup({
-    console = {
-      on_attach = function(bufnr)
-        vim.bo[bufnr].buflisted = true
-      end,
-    },
-  })
-  -- Aibo のプロンプト入力バッファでも補完が効くようにする
-  vim.api.nvim_create_autocmd('FileType', {
-    pattern = 'aibo-prompt*',
-    callback = function()
-      pcall(vim.fn['goda_cmp#patch_buffer'], { specialBufferCompletion = true })
-    end,
-  })
+  local cli = function() return require('sidekick.cli') end
+
+  -- Terminal モードからもトグル・フォーカス移動できるようにする
+  vim.keymap.set({ 'n', 't', 'i', 'x' }, '<C-.>', function() cli().focus() end, { silent = true, desc = 'Sidekick AI CLI にフォーカス' })
+  vim.keymap.set({ 'n', 't', 'x' }, '<leader>aa', function() cli().toggle() end, { silent = true, desc = 'Sidekick AI CLI を開閉' })
+  vim.keymap.set('n', '<leader>ac', function() cli().toggle({ name = 'claude', focus = true }) end, { silent = true, desc = 'Claude Code を開閉' })
+  vim.keymap.set('n', '<leader>ax', function() cli().toggle({ name = 'codex', focus = true }) end, { silent = true, desc = 'Codex CLI を開閉' })
+  vim.keymap.set('n', '<leader>ag', function() cli().toggle({ name = 'agy', focus = true }) end, { silent = true, desc = 'Antigravity を開閉' })
+  vim.keymap.set('n', '<leader>as', function() cli().select({ filter = { installed = true } }) end, { silent = true, desc = '導入済み AI CLI を選択' })
+  vim.keymap.set('n', '<leader>ad', function() cli().close() end, { silent = true, desc = 'AI CLI セッションを閉じる' })
+  vim.keymap.set({ 'x', 'n' }, '<leader>at', function() cli().send({ msg = '{this}' }) end, { silent = true, desc = 'カーソル位置/選択範囲を送信' })
+  vim.keymap.set('n', '<leader>af', function() cli().send({ msg = '{file}' }) end, { silent = true, desc = '現在ファイルを AI CLI へ送信' })
+  vim.keymap.set('x', '<leader>av', function() cli().send({ msg = '{selection}' }) end, { silent = true, desc = '選択範囲を AI CLI へ送信' })
+  vim.keymap.set({ 'n', 'x' }, '<leader>ap', function() cli().prompt() end, { silent = true, desc = 'プロンプトテンプレートを選択' })
+  vim.keymap.set('n', '<leader>an', function() require('sidekick').nes_jump_or_apply() end, { silent = true, desc = '次の編集提案 (NES) へ移動・適用' })
 '''

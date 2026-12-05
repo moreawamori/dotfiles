@@ -16,14 +16,20 @@ if (!has('nvim') || $DISPLAY != '') && has('clipboard')
   xnoremap <silent> y "*y:let [@+,@"]=[@*,@*]<CR>
 endif
 
-" 画面再描画と <Space> プレフィックス ([Space])
+" 画面再描画と <Space> プレフィックス
+" ※ 旧来の nmap <Space> [Space] は which-key.nvim や timeoutlen と衝突して
+"    <Space>cf / <Space>f が抜ける原因になるため、直接 <Space> マップに統一する
 nnoremap <silent> <C-l> <Cmd>redraw!<CR>
-nmap <Space> [Space]
-nnoremap [Space] <Nop>
-nnoremap <silent> [Space]ev <Cmd>edit $MYVIMRC<CR>
+if !has('nvim')
+  nnoremap <Space> <Nop>
+endif
+nnoremap <silent> <Space>ev <Cmd>edit $MYVIMRC<CR>
 
 " ウィンドウ操作 (s プレフィックスと <Tab> 移動・q 閉じ)
-nnoremap s <Nop>
+" ※ Neovim では which-key 側で s グループを定義するため重複警告を避ける
+if !has('nvim')
+  nnoremap s <Nop>
+endif
 nnoremap <silent> sp <Cmd>vsplit<CR><Cmd>wincmd w<CR>
 nnoremap <silent> so <Cmd>only<CR>
 nnoremap <silent> <Tab> <Cmd>wincmd w<CR>
@@ -39,9 +45,9 @@ nnoremap <up> gk
 " Insert モードから jj で素早く抜ける
 inoremap <silent> jj <ESC>
 
-" Terminal モードから <ESC> / jk で Normal モードへ戻る
+" Terminal モードから jk で Normal モードへ戻る
+" ※ <ESC> は Claude Code / Codex / fzf 等の TUI アプリ側へそのまま渡す
 if exists(':tnoremap')
-  tnoremap <ESC> <C-\><C-n>
   tnoremap jk <C-\><C-n>
   tnoremap j<Space> j
 endif

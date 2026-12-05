@@ -13,12 +13,13 @@ if exists('&inccommand')
   set inccommand=nosplit
 endif
 
+" ポップアップ・フロート背面の日本語テキスト透過による視認性低下を防ぐ
 if exists('&pumblend')
-  set pumblend=15
+  set pumblend=0
 endif
 
 if exists('&winblend')
-  set winblend=15
+  set winblend=0
 endif
 
 set termguicolors

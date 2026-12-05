@@ -120,7 +120,7 @@ autocmd MyAutoCmd User GodaPm:makeStatePost
       \ |   call writefile([s:detect_editor_version()], s:vdir . '/editor_version')
       \ | endif
       \ | echohl MoreMsg
-      \ | echomsg 'goda-pm: ステート生成が完了しました (:GodaPmInstall で未導入プラグインを取得できます)'
+      \ | echomsg 'goda-pm: ステート生成が完了しました (初回は Neovim 再起動後に :GodaPmInstall → :GodaPmMakeState を実行してください)'
       \ | echohl NONE
 
 " Vim 環境でも TOML 内のフック構文ハイライトを有効にする

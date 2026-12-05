@@ -79,8 +79,8 @@ nnoremap <silent> ;b <Cmd>call goda_fi#start(#{ name: 'buffers', sources: ['buff
 nnoremap <silent> ;r <Cmd>call goda_fi#start(#{ name: 'register', sources: ['register'] })<CR>
 nnoremap <silent> ;p <Cmd>call goda_fi#start(#{ name: 'plugins', sources: ['goda_pm'] })<CR>
 
-" [Space]f / [Space]cf: ファイラーをカレントまたは編集中ファイルのディレクトリで開く
-nnoremap <silent> [Space]f <Cmd>call goda_fi#start(#{
+" <Space>f / <Space>cf: ファイラーをカレントまたは編集中ファイルのディレクトリで開く
+nnoremap <silent> <Space>f <Cmd>call goda_fi#start(#{
       \   name: 'filer-' . win_getid(),
       \   ui: 'filer',
       \   resume: v:true,
@@ -89,13 +89,16 @@ nnoremap <silent> [Space]f <Cmd>call goda_fi#start(#{
       \     options: #{ path: getcwd(), columns: ['filename'] },
       \   }],
       \ })<CR>
-nnoremap <silent> [Space]cf <Cmd>call goda_fi#start(#{
+nnoremap <silent> <Space>cf <Cmd>call goda_fi#start(#{
       \   name: 'filer-' . win_getid(),
       \   ui: 'filer',
-      \   resume: v:true,
+      \   resume: v:false,
       \   sources: [#{
       \     name: 'file',
-      \     options: #{ path: expand('%:p:h'), columns: ['filename'] },
+      \     options: #{
+      \       path: isdirectory(expand('%:p:h')) ? expand('%:p:h') : getcwd(),
+      \       columns: ['filename'],
+      \     },
       \   }],
       \ })<CR>
 " }}}
