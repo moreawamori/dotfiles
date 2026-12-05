@@ -514,6 +514,99 @@ func (k *gitStatusKind) Actions() map[string]fi.Action {
 				return fi.ActionResult{Flags: fi.Persist | fi.RefreshItems}, nil
 			},
 		},
+		"amend": {
+			Description: "直前のコミットを修正する (空入力で --no-edit)",
+			Run: func(ctx context.Context, h sdk.Host, a fi.ActionArgs) (fi.ActionResult, error) {
+				root := ""
+				for _, item := range a.Items {
+					if d, ok := decodeStatusData(item); ok {
+						root = d.Root
+						break
+					}
+				}
+				if root == "" {
+					var err error
+					root, err = gitRepoRoot(ctx, a.Context.Path)
+					if err != nil {
+						return fi.ActionResult{Flags: fi.Persist}, err
+					}
+				}
+				msg, err := vimInput(ctx, h, "Amend message (empty = --no-edit): ")
+				if err != nil {
+					return fi.ActionResult{Flags: fi.Persist}, nil
+				}
+				var out string
+				if msg == "" {
+					out, err = runGit(ctx, root, "commit", "--amend", "--no-edit")
+				} else {
+					out, err = runGit(ctx, root, "commit", "--amend", "-m", msg)
+				}
+				if err != nil {
+					return fi.ActionResult{Flags: fi.Persist}, err
+				}
+				firstLine := strings.SplitN(strings.TrimSpace(out), "\n", 2)[0]
+				vimEcho(ctx, h, "goda-fi git: "+firstLine)
+				return fi.ActionResult{Flags: fi.Persist | fi.RefreshItems}, nil
+			},
+		},
+		"commitEdit": {
+			Description: "エディタ付きターミナルで複数行コミット (git commit -v)",
+			Run: func(ctx context.Context, h sdk.Host, a fi.ActionArgs) (fi.ActionResult, error) {
+				root := ""
+				for _, item := range a.Items {
+					if d, ok := decodeStatusData(item); ok {
+						root = d.Root
+						break
+					}
+				}
+				if root == "" {
+					var err error
+					root, err = gitRepoRoot(ctx, a.Context.Path)
+					if err != nil {
+						return fi.ActionResult{Flags: fi.Persist}, err
+					}
+				}
+				escaped, err := h.Call(ctx, "shellescape", root)
+				if err != nil {
+					return fi.ActionResult{Flags: fi.Persist}, err
+				}
+				if err := h.Cmd(ctx, fmt.Sprintf("botright split | terminal git -C %s commit -v", fmt.Sprint(escaped))); err != nil {
+					return fi.ActionResult{Flags: fi.Persist}, err
+				}
+				return fi.ActionResult{Flags: fi.None}, nil
+			},
+		},
+		"push": {
+			Description: "リモートへ git push する",
+			Run: func(ctx context.Context, h sdk.Host, a fi.ActionArgs) (fi.ActionResult, error) {
+				root, err := gitRepoRoot(ctx, a.Context.Path)
+				if err != nil {
+					return fi.ActionResult{Flags: fi.Persist}, err
+				}
+				vimEcho(ctx, h, "goda-fi git: pushing...")
+				if _, err := runGit(ctx, root, "push"); err != nil {
+					return fi.ActionResult{Flags: fi.Persist}, err
+				}
+				vimEcho(ctx, h, "goda-fi git: push completed")
+				return fi.ActionResult{Flags: fi.Persist}, nil
+			},
+		},
+		"pull": {
+			Description: "リモートから git pull --ff-only する",
+			Run: func(ctx context.Context, h sdk.Host, a fi.ActionArgs) (fi.ActionResult, error) {
+				root, err := gitRepoRoot(ctx, a.Context.Path)
+				if err != nil {
+					return fi.ActionResult{Flags: fi.Persist}, err
+				}
+				out, err := runGit(ctx, root, "pull", "--ff-only")
+				if err != nil {
+					return fi.ActionResult{Flags: fi.Persist}, err
+				}
+				firstLine := strings.SplitN(strings.TrimSpace(out), "\n", 2)[0]
+				vimEcho(ctx, h, "goda-fi git: "+firstLine)
+				return fi.ActionResult{Flags: fi.Persist | fi.RefreshItems}, nil
+			},
+		},
 		"restore": {
 			Description: "未ステージ変更を破棄する (ファイル・ハンク両対応)",
 			Run: func(ctx context.Context, h sdk.Host, a fi.ActionArgs) (fi.ActionResult, error) {

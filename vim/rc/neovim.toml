@@ -126,7 +126,8 @@ lua_source = '''
 # ※ 巨大ファイル保護のため 100KB 超と特殊バッファはスキップし、:TSInstallDefault で主要パーサを導入可能
 [[plugins]]
 repo = 'nvim-treesitter/nvim-treesitter'
-lazy = false
+on_event = ['BufReadPre', 'BufNewFile']
+on_cmd = ['TSUpdate', 'TSInstallDefault']
 hook_post_update = 'TSUpdate'
 lua_source = '''
   require('nvim-treesitter').setup({})
@@ -320,7 +321,7 @@ lua_add = '''
 # ※ sidekick.nvim の NES が起動直後から内蔵 Copilot LSP を認識できるよう BufReadPre/BufNewFile で読込
 [[plugins]]
 repo = 'zbirenbaum/copilot.lua'
-on_event = ['BufReadPre', 'BufNewFile']
+on_event = ['BufReadPost', 'BufNewFile']
 on_cmd = 'Copilot'
 lua_source = '''
   require('copilot').setup({

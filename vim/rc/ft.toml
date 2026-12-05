@@ -90,7 +90,6 @@ vim = '''
   setlocal iskeyword+=:,#
 '''
 
-qfreplace = 'setlocal nofoldenable'
 toml = 'syntax sync minlines=500'
 
 # Help: タグジャンプ用キーワード拡張

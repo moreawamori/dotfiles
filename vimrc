@@ -35,12 +35,10 @@ let $BASE_DIR = isdirectory(s:vimrc_dir . '/vim/rc')
       \ : expand('~/.vim/rc')
 
 " 環境固有の秘密設定があれば安全に読み込む（存在しなくてもエラーにしない）
-for s:secret in ['secret.rc.vim', 'secret_dein.rc.vim']
-  let s:secret_path = expand($BASE_DIR . '/' . s:secret)
-  if filereadable(s:secret_path)
-    execute 'source' fnameescape(s:secret_path)
-  endif
-endfor
+let s:secret_path = expand($BASE_DIR . '/secret.rc.vim')
+if filereadable(s:secret_path)
+  execute 'source' fnameescape(s:secret_path)
+endif
 
 " プラグインマネージャー (goda-pm.vim) と各種設定を読み込む
 execute 'source' fnameescape(expand($BASE_DIR . '/goda-pm.vim'))
