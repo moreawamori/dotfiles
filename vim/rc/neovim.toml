@@ -109,6 +109,22 @@ lua_source = '''
   local wk = require('which-key')
   wk.setup({
     delay = 400,
+    icons = {
+      keys = {
+        Up = '<Up> ',
+        Down = '<Down> ',
+        Left = '<Left> ',
+        Right = '<Right> ',
+        C = '<C-…> ',
+        M = '<M-…> ',
+        S = '<S-…> ',
+        CR = '<CR> ',
+        Esc = '<Esc> ',
+        BS = '<BS> ',
+        Space = '<Space> ',
+        Tab = '<Tab> ',
+      },
+    },
   })
   wk.add({
     { '<leader>f', group = 'Find / ファイル・検索' },
