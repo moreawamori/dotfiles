@@ -441,21 +441,32 @@ lua_source = '''
       tools = {
         agy = { cmd = { 'agy' } },
       },
+      -- レビュー・解説・修正に特化した日本語カスタムプロンプト (<Space>ap から選択)
+      prompts = {
+        fix_diag = '{diagnostics}\nこのエラー・警告の原因を特定し、最小限の変更で修正してください。',
+        explain_fn = '{function}\nこの関数の処理の流れ・前提条件・副作用を日本語で簡潔に解説してください。',
+        review_this = '{this}\nこの箇所をコードレビューしてください。バグ・エッジケース・設計上の懸念を優先して簡潔に指摘してください。',
+        review_changes = '現在の git diff をレビューしてください。バグ・抜け漏れ・不要な変更・エッジケースを中心に日本語で簡潔に指摘してください。',
+        simplify = '{this}\n動作を変えずに、よりシンプルで読みやすい実装案を提案してください。',
+        test_fn = '{function}\nこの関数の重要な境界値・異常系を含むユニットテストを書いてください。',
+      },
     },
   })
 
   local cli = function() return require('sidekick.cli') end
+  -- AI 側によるファイル書き換えとの未保存衝突を防ぐため、切替・送信前に自動保存する
+  local save_all = function() pcall(vim.cmd, 'silent! wall') end
 
   -- Terminal モードからもトグル・フォーカス移動できるようにする
-  vim.keymap.set({ 'n', 't', 'i', 'x' }, '<C-.>', function() cli().focus() end, { silent = true, desc = 'Sidekick AI CLI にフォーカス' })
-  vim.keymap.set({ 'n', 't', 'x' }, '<leader>aa', function() cli().toggle() end, { silent = true, desc = 'Sidekick AI CLI を開閉' })
-  vim.keymap.set('n', '<leader>ag', function() cli().toggle({ name = 'agy', focus = true }) end, { silent = true, desc = 'Antigravity を開閉' })
-  vim.keymap.set('n', '<leader>ac', function() cli().toggle({ name = 'claude', focus = true }) end, { silent = true, desc = 'Claude Code を開閉' })
-  vim.keymap.set('n', '<leader>as', function() cli().select({ filter = { installed = true } }) end, { silent = true, desc = '導入済み AI CLI を選択' })
+  vim.keymap.set({ 'n', 't', 'i', 'x' }, '<C-.>', function() save_all(); cli().focus() end, { silent = true, desc = 'Sidekick AI CLI にフォーカス' })
+  vim.keymap.set({ 'n', 't', 'x' }, '<leader>aa', function() save_all(); cli().toggle() end, { silent = true, desc = 'Sidekick AI CLI を開閉' })
+  vim.keymap.set('n', '<leader>ag', function() save_all(); cli().toggle({ name = 'agy', focus = true }) end, { silent = true, desc = 'Antigravity を開閉' })
+  vim.keymap.set('n', '<leader>ac', function() save_all(); cli().toggle({ name = 'claude', focus = true }) end, { silent = true, desc = 'Claude Code を開閉' })
+  vim.keymap.set('n', '<leader>as', function() save_all(); cli().select({ filter = { installed = true } }) end, { silent = true, desc = '導入済み AI CLI を選択' })
   vim.keymap.set('n', '<leader>ad', function() cli().close() end, { silent = true, desc = 'AI CLI セッションを閉じる' })
-  vim.keymap.set({ 'x', 'n' }, '<leader>at', function() cli().send({ msg = '{this}' }) end, { silent = true, desc = 'カーソル位置/選択範囲を送信' })
-  vim.keymap.set('n', '<leader>af', function() cli().send({ msg = '{file}' }) end, { silent = true, desc = '現在ファイルを AI CLI へ送信' })
-  vim.keymap.set('x', '<leader>av', function() cli().send({ msg = '{selection}' }) end, { silent = true, desc = '選択範囲を AI CLI へ送信' })
-  vim.keymap.set({ 'n', 'x' }, '<leader>ap', function() cli().prompt() end, { silent = true, desc = 'プロンプトテンプレートを選択' })
+  vim.keymap.set({ 'x', 'n' }, '<leader>at', function() save_all(); cli().send({ msg = '{this}' }) end, { silent = true, desc = 'カーソル位置/選択範囲を送信' })
+  vim.keymap.set('n', '<leader>af', function() save_all(); cli().send({ msg = '{file}' }) end, { silent = true, desc = '現在ファイルを AI CLI へ送信' })
+  vim.keymap.set('x', '<leader>av', function() save_all(); cli().send({ msg = '{selection}' }) end, { silent = true, desc = '選択範囲を AI CLI へ送信' })
+  vim.keymap.set({ 'n', 'x' }, '<leader>ap', function() save_all(); cli().prompt() end, { silent = true, desc = 'プロンプトテンプレートを選択' })
   vim.keymap.set('n', '<leader>an', function() require('sidekick').nes_jump_or_apply() end, { silent = true, desc = '次の編集提案 (NES) へ移動・適用' })
 '''
