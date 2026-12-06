@@ -1,0 +1,116 @@
+# ============================================================================
+# ファイルタイプ別の変数設定およびバッファローカル設定
+# ============================================================================
+
+hook_add = '''
+  " Python ハイライトをすべて有効化
+  let g:python_highlight_all = 1
+
+  " Vim script の厳密すぎる構文エラーハイライトを無効化
+  let g:vimsyntax_noerror = 1
+
+  " シェルスクリプトを Bash 構文として扱う
+  let g:is_bash = 1
+
+  " Ruby の重い構文ハイライト計算を抑止
+  let g:ruby_no_expensive = 1
+
+  " Java の拡張ハイライト設定
+  let g:java_highlight_functions = 'style'
+  let g:java_highlight_all = 1
+  let g:java_highlight_debug = 1
+  let g:java_allow_cpp_keywords = 1
+  let g:java_space_errors = 1
+
+  " JavaScript インデンタ設定
+  let g:SimpleJsIndenter_BriefMode = 1
+  let g:SimpleJsIndenter_CaseIndentLevel = -1
+
+  " Markdown 内の埋め込みコードブロック言語ハイライト
+  let g:markdown_fenced_languages = [
+        \ 'bash=sh',
+        \ 'css',
+        \ 'erb=eruby',
+        \ 'go',
+        \ 'javascript',
+        \ 'js=javascript',
+        \ 'json',
+        \ 'lua',
+        \ 'python',
+        \ 'ruby',
+        \ 'rust',
+        \ 'sass',
+        \ 'toml',
+        \ 'typescript',
+        \ 'vim',
+        \ 'xml',
+        \ ]
+
+  " TeX フレーバーと conceal 無効化
+  let g:tex_flavor = 'latex'
+  let g:tex_conceal = ''
+
+  " 構文ベースの折りたたみ設定
+  let g:tex_fold_enabled = 1
+  let g:xml_syntax_folding = 1
+  let g:php_folding = 1
+  let g:perl_fold = 1
+'''
+
+[ftplugin]
+# Python: PEP8 準拠の 4 スペース・インデントベース折りたたみ
+python = '''
+  setlocal foldmethod=indent
+  setlocal softtabstop=4
+  setlocal shiftwidth=4
+  setlocal textwidth=80
+  setlocal smarttab
+  setlocal expandtab
+  setlocal nosmartindent
+'''
+
+# HTML: ルート相対パスの gf 解決を補助
+html = '''
+  setlocal includeexpr=substitute(v:fname,'^\\/','','')
+  setlocal path+=./;/
+'''
+
+# Go: よくある err 変数を警告色で強調表示
+go = '''
+  highlight default link goErr WarningMsg
+  match goErr /\<err\>/
+'''
+
+# Vim script: 2 スペースインデントと識別子文字追加
+vim = '''
+  if line('$') > 1000
+    syntax sync minlines=200
+  endif
+  setlocal shiftwidth=2 softtabstop=2
+  setlocal iskeyword+=:,#
+'''
+
+toml = 'syntax sync minlines=500'
+
+# Help: タグジャンプ用キーワード拡張
+help = '''
+  setlocal iskeyword+=:
+  setlocal iskeyword+=#
+  setlocal iskeyword+=-
+'''
+
+# Ruby: 2 スペースインデントと末尾 !/? のキーワード扱い
+ruby = '''
+  setlocal iskeyword+=!
+  setlocal iskeyword+=?
+  setlocal omnifunc=
+  setlocal shiftwidth=2 softtabstop=2 tabstop=2
+'''
+
+tex = 'setlocal conceallevel=0'
+
+# Dart: 2 スペースインデント
+dart = '''
+  setlocal softtabstop=2
+  setlocal shiftwidth=2
+'''

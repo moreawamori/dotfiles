@@ -1,3 +1,4 @@
+" Vim 用の軽量ステータスライン設定 (Neovim では lualine.nvim を使用)
 let g:lightline = {
       \ 'enable': {'tabline': '2'},
       \ 'colorscheme': 'iceberg',

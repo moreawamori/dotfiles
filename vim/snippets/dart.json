@@ -1,0 +1,11 @@
+{
+  "class": {
+    "prefix": "class",
+    "description": "class_template",
+    "body": [
+      "class ${1} ${2:extends } ${3} {",
+      "    $0",
+      "}"
+    ]
+  }
+}
