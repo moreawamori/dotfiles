@@ -6,19 +6,17 @@
 # カラースキーム & UI
 # ----------------------------------------------------------------------------
 
-# モダンなダークカラースキーム (v4 の styles テーブル構文に対応)
+# 目に優しい森・和紙系オリジナルカラースキーム (deep / moss / mist / day を :Shijima で切替可能)
 [[plugins]]
-repo = 'folke/tokyonight.nvim'
+repo = 'moreawamori/shijima.nvim'
 lazy = false
 lua_source = '''
-  require('tokyonight').setup({
-    style = 'night',
-    styles = {
-      comments = { italic = false },
-      keywords = { italic = false },
-    },
+  require('shijima').setup({
+    style = 'moss', -- 'deep' | 'moss' | 'mist' | 'day'
+    italic_comments = false,
+    transparent = false,
   })
-  vim.cmd.colorscheme('tokyonight')
+  vim.cmd.colorscheme('shijima')
 '''
 
 # ステータスライン等でファイル種別アイコンを表示する (旧 vim-devicons の Lua 後継)
@@ -34,7 +32,7 @@ depends = 'nvim-web-devicons'
 lua_source = '''
   require('lualine').setup({
     options = {
-      theme = 'auto',
+      theme = 'shijima',
       globalstatus = true,
       component_separators = { left = '│', right = '│' },
       section_separators = { left = '', right = '' },
