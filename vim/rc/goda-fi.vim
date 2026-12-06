@@ -9,31 +9,9 @@ let g:goda_fi#config_dir = expand($BASE_DIR . '/goda-fi')
 " 設定用の Go ファイルを保存した際に自動ビルドする
 autocmd MyAutoCmd BufWritePost */goda-fi/*.go call goda_fi#build()
 
-" ファジーファインダーの各種ショートカットキー (従来の操作感を踏襲)
-" s<Space>: vim/rc 配下の設定ファイルを検索
-nnoremap <silent> s<Space> <Cmd>call goda_fi#start(#{
-      \   name: 'files',
-      \   sources: ['filerec'],
-      \   sourceOptions: #{
-      \     filerec: #{ path: expand($BASE_DIR), sorters: ['sorteralpha'] },
-      \   },
-      \   uiParams: #{
-      \     ff: #{ split: has('nvim') ? 'floating' : 'horizontal' },
-      \   },
-      \   resume: v:true,
-      \ })<CR>
-
-" ss: カレントディレクトリ基準のファイル一覧を開く
-nnoremap <silent> ss <Cmd>call goda_fi#start(#{
-      \   name: 'files',
-      \   sources: [#{ name: 'file', options: #{ path: getcwd() } }],
-      \   uiParams: #{
-      \     ff: #{ split: has('nvim') ? 'floating' : 'horizontal' },
-      \   },
-      \ })<CR>
-
-" sus / sf: カーソル位置・履歴・Git管理ファイル・カレントを統合検索する
-nnoremap <silent> sus <Cmd>call goda_fi#start(#{
+" ファジーファインダー / ファイラー (<leader>f* に統一)
+" <leader>ff: カーソル位置・履歴・Git管理ファイル・カレントを統合検索する
+nnoremap <silent> <leader>ff <Cmd>call goda_fi#start(#{
       \   name: 'files-' . win_getid(),
       \   sources: ['filepoint', 'fileold']
       \     + (finddir('.git', ';') !=# '' ? ['filegit'] : ['filerec'])
@@ -47,7 +25,69 @@ nnoremap <silent> sus <Cmd>call goda_fi#start(#{
       \     },
       \   },
       \ })<CR>
-nmap <silent> sf sus
+
+" <leader>fF: カレントディレクトリ基準のファイル一覧を開く
+nnoremap <silent> <leader>fF <Cmd>call goda_fi#start(#{
+      \   name: 'files',
+      \   sources: [#{ name: 'file', options: #{ path: getcwd() } }],
+      \   uiParams: #{
+      \     ff: #{ split: has('nvim') ? 'floating' : 'horizontal' },
+      \   },
+      \ })<CR>
+
+" <leader>fe / <leader>fE: ファイラーを編集中ファイルのディレクトリ / カレントで開く
+nnoremap <silent> <leader>fe <Cmd>call goda_fi#start(#{
+      \   name: 'filer-' . win_getid(),
+      \   ui: 'filer',
+      \   resume: v:false,
+      \   sources: [#{
+      \     name: 'file',
+      \     options: #{
+      \       path: isdirectory(expand('%:p:h')) ? expand('%:p:h') : getcwd(),
+      \       columns: ['filename'],
+      \     },
+      \   }],
+      \ })<CR>
+nnoremap <silent> <leader>fE <Cmd>call goda_fi#start(#{
+      \   name: 'filer-' . win_getid(),
+      \   ui: 'filer',
+      \   resume: v:true,
+      \   sources: [#{
+      \     name: 'file',
+      \     options: #{ path: getcwd(), columns: ['filename'] },
+      \   }],
+      \ })<CR>
+
+" <leader>fg / <leader>fw: ripgrep によるプロジェクト全文検索 (インタラクティブ / カーソル語即時)
+nnoremap <silent> <leader>fg <Cmd>call goda_fi#start(#{
+      \   name: 'search',
+      \   sources: ['rg'],
+      \   resume: v:false,
+      \   sourceOptions: #{ rg: #{ volatile: v:true } },
+      \ })<CR>
+nnoremap <silent> <leader>fw <Cmd>call goda_fi#start(#{
+      \   name: 'search',
+      \   sources: ['rg'],
+      \   resume: v:false,
+      \   uiParams: #{ ff: #{ ignoreEmpty: v:true } },
+      \   sourceParams: #{ rg: #{ input: input('Pattern: ', expand('<cword>')) } },
+      \ })<CR>
+
+" <leader>fb / <leader>fr / <leader>fc / <leader>fp: バッファ・レジスタ・設定ファイル・プラグイン一覧
+nnoremap <silent> <leader>fb <Cmd>call goda_fi#start(#{ name: 'buffers', sources: ['buffer'] })<CR>
+nnoremap <silent> <leader>fr <Cmd>call goda_fi#start(#{ name: 'register', sources: ['register'] })<CR>
+nnoremap <silent> <leader>fc <Cmd>call goda_fi#start(#{
+      \   name: 'files',
+      \   sources: ['filerec'],
+      \   sourceOptions: #{
+      \     filerec: #{ path: expand($BASE_DIR), sorters: ['sorteralpha'] },
+      \   },
+      \   uiParams: #{
+      \     ff: #{ split: has('nvim') ? 'floating' : 'horizontal' },
+      \   },
+      \   resume: v:true,
+      \ })<CR>
+nnoremap <silent> <leader>fp <Cmd>call goda_fi#start(#{ name: 'plugins', sources: ['goda_pm'] })<CR>
 
 " /: 現在バッファの行検索をファインダーで開く
 nnoremap <silent> / <Cmd>call goda_fi#start(#{
@@ -59,27 +99,7 @@ nnoremap <silent> / <Cmd>call goda_fi#start(#{
       \   input: escape(input('Pattern: '), ' '),
       \ })<CR>
 
-" ;g / ;a: ripgrep によるプロジェクト全文検索 (即時 / インタラクティブ)
-nnoremap <silent> ;g <Cmd>call goda_fi#start(#{
-      \   name: 'search',
-      \   sources: ['rg'],
-      \   resume: v:false,
-      \   uiParams: #{ ff: #{ ignoreEmpty: v:true } },
-      \   sourceParams: #{ rg: #{ input: input('Pattern: ', expand('<cword>')) } },
-      \ })<CR>
-nnoremap <silent> ;a <Cmd>call goda_fi#start(#{
-      \   name: 'search',
-      \   sources: ['rg'],
-      \   resume: v:false,
-      \   sourceOptions: #{ rg: #{ volatile: v:true } },
-      \ })<CR>
-
-" ;b / ;r / ;p: 開いているバッファ・レジスタ・導入済みプラグイン一覧を開く
-nnoremap <silent> ;b <Cmd>call goda_fi#start(#{ name: 'buffers', sources: ['buffer'] })<CR>
-nnoremap <silent> ;r <Cmd>call goda_fi#start(#{ name: 'register', sources: ['register'] })<CR>
-nnoremap <silent> ;p <Cmd>call goda_fi#start(#{ name: 'plugins', sources: ['goda_pm'] })<CR>
-
-" <leader>gg / <leader>gB: Git ステータス (o でハンク展開 + 横並び Diff プレビュー) / ブランチ切替
+" <leader>gg / <leader>gb: Git ステータス (o でハンク展開 + 横並び Diff プレビュー) / ブランチ切替
 nnoremap <silent> <leader>gg <Cmd>call goda_fi#start(#{
       \   name: 'git-status',
       \   sources: ['gitstatus'],
@@ -101,7 +121,7 @@ nnoremap <silent> <leader>gg <Cmd>call goda_fi#start(#{
       \     },
       \   },
       \ })<CR>
-nnoremap <silent> <leader>gB <Cmd>call goda_fi#start(#{
+nnoremap <silent> <leader>gb <Cmd>call goda_fi#start(#{
       \   name: 'git-branch',
       \   sources: ['gitbranch'],
       \   resume: v:false,
@@ -120,29 +140,6 @@ nnoremap <silent> <leader>gB <Cmd>call goda_fi#start(#{
       \       previewFloatingTitle: ' Git Log ',
       \     },
       \   },
-      \ })<CR>
-
-" <Space>f / <Space>cf: ファイラーをカレントまたは編集中ファイルのディレクトリで開く
-nnoremap <silent> <Space>f <Cmd>call goda_fi#start(#{
-      \   name: 'filer-' . win_getid(),
-      \   ui: 'filer',
-      \   resume: v:true,
-      \   sources: [#{
-      \     name: 'file',
-      \     options: #{ path: getcwd(), columns: ['filename'] },
-      \   }],
-      \ })<CR>
-nnoremap <silent> <Space>cf <Cmd>call goda_fi#start(#{
-      \   name: 'filer-' . win_getid(),
-      \   ui: 'filer',
-      \   resume: v:false,
-      \   sources: [#{
-      \     name: 'file',
-      \     options: #{
-      \       path: isdirectory(expand('%:p:h')) ? expand('%:p:h') : getcwd(),
-      \       columns: ['filename'],
-      \     },
-      \   }],
       \ })<CR>
 " }}}
 

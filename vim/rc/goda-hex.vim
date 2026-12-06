@@ -6,8 +6,8 @@
 " Go 製設定モジュールのディレクトリを指定する
 let g:goda_hex#config_dir = expand($BASE_DIR . '/goda-hex')
 
-" <Space>x / :GodaHex で現在のファイルをバイナリエディタで開く
-nnoremap <silent> <Space>x <Cmd>call goda_hex#start(#{ path: expand('%:p') })<CR>
+" <leader>tx / :GodaHex で現在のファイルをバイナリエディタで開く
+nnoremap <silent> <leader>tx <Cmd>call goda_hex#start(#{ path: expand('%:p') })<CR>
 command! -nargs=? -complete=file GodaHex call goda_hex#start(#{
       \   path: empty(<q-args>) ? expand('%:p') : expand(<q-args>),
       \ })

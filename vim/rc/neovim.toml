@@ -111,12 +111,12 @@ lua_source = '''
     delay = 400,
   })
   wk.add({
-    { '<Space>', group = 'ファイラー / ツール' },
-    { '<Space>c', group = 'カレントファイル操作' },
-    { '<leader>a', group = 'AI アシスタント (Sidekick)' },
-    { '<leader>d', group = '診断 / シンボル (LSP)' },
+    { '<leader>f', group = 'Find / ファイル・検索' },
     { '<leader>g', group = 'Git / 差分レビュー' },
-    { 's', group = 'ウィンドウ / ファインダー' },
+    { '<leader>a', group = 'AI アシスタント (Sidekick)' },
+    { '<leader>c', group = 'Code / LSP・診断' },
+    { '<leader>t', group = 'Tool / ターミナル・設定' },
+    { 's', group = 'ウィンドウ / 囲み文字' },
   })
 '''
 
@@ -260,18 +260,18 @@ lua_source = '''
         local ok, snacks = pcall(require, 'snacks')
         if ok and snacks.picker then snacks.picker.lsp_references() else vim.lsp.buf.references() end
       end, vim.tbl_extend('force', opts, { desc = '参照一覧 (Picker)' }))
-      vim.keymap.set('n', '<leader>ds', function()
+      vim.keymap.set('n', '<leader>cs', function()
         local ok, snacks = pcall(require, 'snacks')
         if ok and snacks.picker then snacks.picker.lsp_symbols() else vim.lsp.buf.document_symbol() end
       end, vim.tbl_extend('force', opts, { desc = 'ファイル内シンボル一覧' }))
-      vim.keymap.set('n', '<leader>dd', function()
+      vim.keymap.set('n', '<leader>cD', function()
         local ok, snacks = pcall(require, 'snacks')
         if ok and snacks.picker then snacks.picker.diagnostics() else vim.diagnostic.setqflist() end
       end, vim.tbl_extend('force', opts, { desc = 'プロジェクト全体の診断一覧' }))
       vim.keymap.set('n', 'K', function() vim.lsp.buf.hover({ border = 'rounded' }) end, vim.tbl_extend('force', opts, { desc = 'ホバー情報' }))
-      vim.keymap.set('n', '<leader>rn', vim.lsp.buf.rename, vim.tbl_extend('force', opts, { desc = 'シンボルリネーム' }))
+      vim.keymap.set('n', '<leader>cr', vim.lsp.buf.rename, vim.tbl_extend('force', opts, { desc = 'シンボルリネーム' }))
       vim.keymap.set('n', '<leader>ca', vim.lsp.buf.code_action, vim.tbl_extend('force', opts, { desc = 'コードアクション' }))
-      vim.keymap.set('n', '<leader>d', function() vim.diagnostic.open_float({ border = 'rounded' }) end, vim.tbl_extend('force', opts, { desc = '診断詳細を表示' }))
+      vim.keymap.set('n', '<leader>cd', function() vim.diagnostic.open_float({ border = 'rounded' }) end, vim.tbl_extend('force', opts, { desc = '診断詳細を表示' }))
     end,
   })
 
@@ -318,7 +318,8 @@ lua_add = '''
       conform.format({ async = true, lsp_format = 'fallback' })
     end
   end
-  vim.keymap.set({ 'n', 'v' }, '<Space><Space>', format_code, { silent = true, desc = 'コードを整形する' })
+  vim.keymap.set({ 'n', 'v' }, '<leader><leader>', format_code, { silent = true, desc = 'コードを整形する' })
+  vim.keymap.set({ 'n', 'v' }, '<leader>cf', format_code, { silent = true, desc = 'コードを整形する' })
 '''
 lua_source = '''
   require('conform').setup({
@@ -363,7 +364,7 @@ lua_source = '''
       map('n', '<leader>gp', gs.preview_hunk, '変更ハンクをプレビュー')
       map('n', '<leader>gs', gs.stage_hunk, '変更ハンクをステージ')
       map('n', '<leader>gr', gs.reset_hunk, '変更ハンクを破棄')
-      map('n', '<leader>gb', function() gs.blame_line({ full = true }) end, '現在行の git blame を表示')
+      map('n', '<leader>gl', function() gs.blame_line({ full = true }) end, '現在行の git blame を表示')
     end,
   })
 '''

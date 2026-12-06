@@ -6,12 +6,12 @@
 " Go 製設定モジュールのディレクトリを指定する
 let g:goda_term#config_dir = expand($BASE_DIR . '/goda-term')
 
-" <Space>s: シェル UI バッファを開く / <Space>t: 組込ターミナルを開く
-nnoremap <silent> <Space>s <Cmd>call goda_term#start(#{
+" <leader>ts: シェル UI バッファを開く / <leader>tt: 組込ターミナルを開く
+nnoremap <silent> <leader>ts <Cmd>call goda_term#start(#{
       \   name: get(t:, 'goda_term_ui_shell_last_name', 'shell-' . win_getid()),
       \   ui: 'shell',
       \ })<CR>
-nnoremap <silent> <Space>t <Cmd>call goda_term#start(#{
+nnoremap <silent> <leader>tt <Cmd>call goda_term#start(#{
       \   name: get(t:, 'goda_term_ui_terminal_last_name', 'terminal-' . win_getid()),
       \   ui: 'terminal',
       \ })<CR>
