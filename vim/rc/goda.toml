@@ -113,3 +113,9 @@ on_cmd = ['GodaPreviewOpen', 'GodaPreviewClose', 'GodaPreviewRefresh', 'GodaPrev
 hook_post_update = '''
   call goda_preview#build()
 '''
+
+[[plugins]]
+repo = 'git@github.com:moreawamori/goda-codeshot.vim'
+depends = 'goda.vim'
+on_cmd = ['GodaCodeshot', 'GodaCodeshotThemes', 'GodaCodeshotBuild']
+hooks_file = '$BASE_DIR/goda-codeshot.vim'

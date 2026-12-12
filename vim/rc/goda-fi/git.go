@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -22,6 +23,7 @@ type gitStatusActionData struct {
 	Path       string `json:"path"`
 	XY         string `json:"xy"`
 	Staged     bool   `json:"staged"`
+	Clean      bool   `json:"clean,omitempty"`
 	IsHunk     bool   `json:"isHunk,omitempty"`
 	HunkHeader string `json:"hunkHeader,omitempty"`
 	Patch      string `json:"patch,omitempty"`
@@ -63,6 +65,26 @@ func gitRepoRoot(ctx context.Context, cwd string) (string, error) {
 		return "", err
 	}
 	return strings.TrimSpace(out), nil
+}
+
+func resolveRepoRoot(ctx context.Context, items []fi.Item, contextPath string) (string, error) {
+	for _, item := range items {
+		if d, ok := decodeStatusData(item); ok && d.Root != "" {
+			return d.Root, nil
+		}
+		if d, ok := decodeBranchData(item); ok && d.Root != "" {
+			return d.Root, nil
+		}
+	}
+	cwd := contextPath
+	if cwd == "" {
+		var err error
+		cwd, err = os.Getwd()
+		if err != nil {
+			return "", err
+		}
+	}
+	return gitRepoRoot(ctx, cwd)
 }
 
 func vimEcho(ctx context.Context, h sdk.Host, msg string) {
@@ -119,8 +141,8 @@ func parseDiffHunks(diffText string) []parsedHunk {
 		for _, l := range curLines[1:] {
 			if (strings.HasPrefix(l, "+") || strings.HasPrefix(l, "-")) && strings.TrimSpace(l[1:]) != "" {
 				summary = strings.TrimSpace(l)
-				if len(summary) > 36 {
-					summary = summary[:36] + "…"
+				if runes := []rune(summary); len(runes) > 36 {
+					summary = string(runes[:36]) + "…"
 				}
 				break
 			}
@@ -167,7 +189,7 @@ func (*gitStatusSource) Gather(ctx context.Context, _ sdk.Host, a fi.GatherArgs,
 	// ツリー展開 (o キー): 親ファイル配下のハンク一覧を収集する
 	if a.Parent != nil {
 		d, ok := decodeStatusData(*a.Parent)
-		if !ok || d.IsHunk || d.XY == "??" {
+		if !ok || d.Clean || d.IsHunk || d.XY == "??" {
 			return emit(nil)
 		}
 		return gatherFileHunks(ctx, d, emit)
@@ -186,13 +208,18 @@ func (*gitStatusSource) Gather(ctx context.Context, _ sdk.Host, a fi.GatherArgs,
 		return err
 	}
 
-	out, err := runGit(ctx, root, "status", "--porcelain=v1", "-uall")
+	out, err := runGit(ctx, root, "-c", "core.quotePath=false", "status", "--porcelain=v1", "--branch", "-uall")
 	if err != nil {
 		return err
 	}
 
+	var branchHeader string
 	var items []fi.Item
 	for _, line := range strings.Split(strings.TrimRight(out, "\n"), "\n") {
+		if strings.HasPrefix(line, "## ") {
+			branchHeader = strings.TrimSpace(strings.TrimPrefix(line, "## "))
+			continue
+		}
 		if len(line) < 4 {
 			continue
 		}
@@ -232,6 +259,37 @@ func (*gitStatusSource) Gather(ctx context.Context, _ sdk.Host, a fi.GatherArgs,
 				Path:   relPath,
 				XY:     xy,
 				Staged: staged,
+			},
+			Highlights: []fi.Highlight{
+				{
+					Name:    "goda_fi_gitstatus_badge",
+					HlGroup: hlGroup,
+					Col:     1,
+					Width:   len(badge),
+				},
+			},
+		})
+	}
+	// 差分が 0 件でも a (chooseAction) や C (commit) / push / pull / amend を起動できるよう
+	// gitstatus 種別のクリーン状態アイテムを 1 件返す
+	if len(items) == 0 {
+		badge := "[clean]"
+		summary := branchHeader
+		if summary == "" {
+			summary = "working tree clean"
+		}
+		hlGroup := "DiffAdd"
+		if strings.Contains(branchHeader, "ahead") || strings.Contains(branchHeader, "behind") {
+			hlGroup = "WarningMsg"
+		}
+		items = append(items, fi.Item{
+			Word:    summary,
+			Display: fmt.Sprintf("%s %s", badge, summary),
+			Kind:    "gitstatus",
+			IsTree:  false,
+			Action: gitStatusActionData{
+				Root:  root,
+				Clean: true,
 			},
 			Highlights: []fi.Highlight{
 				{
@@ -312,7 +370,7 @@ func (*gitStatusKind) Name() string    { return "gitstatus" }
 
 func decodeStatusData(item fi.Item) (gitStatusActionData, bool) {
 	if d, ok := item.Action.(gitStatusActionData); ok {
-		return d, true
+		return d, d.Path != "" || (d.Clean && d.Root != "")
 	}
 	m, ok := item.Action.(map[string]any)
 	if !ok {
@@ -323,13 +381,14 @@ func decodeStatusData(item fi.Item) (gitStatusActionData, bool) {
 	d.Path, _ = m["path"].(string)
 	d.XY, _ = m["xy"].(string)
 	d.Staged, _ = m["staged"].(bool)
+	d.Clean, _ = m["clean"].(bool)
 	d.IsHunk, _ = m["isHunk"].(bool)
 	d.HunkHeader, _ = m["hunkHeader"].(string)
 	d.Patch, _ = m["patch"].(string)
 	if ln, ok := sdk.Int(m["lineNr"]); ok {
 		d.LineNr = ln
 	}
-	return d, d.Path != ""
+	return d, d.Path != "" || (d.Clean && d.Root != "")
 }
 
 func applyHunkPatch(ctx context.Context, root, patch string, args ...string) error {
@@ -339,9 +398,10 @@ func applyHunkPatch(ctx context.Context, root, patch string, args ...string) err
 
 func (k *gitStatusKind) Actions() map[string]fi.Action {
 	openFile := func(ctx context.Context, h sdk.Host, a fi.ActionArgs) (fi.ActionResult, error) {
+		opened := 0
 		for _, item := range a.Items {
 			d, ok := decodeStatusData(item)
-			if !ok {
+			if !ok || d.Clean || d.Path == "" {
 				continue
 			}
 			full := filepath.Join(d.Root, d.Path)
@@ -356,6 +416,11 @@ func (k *gitStatusKind) Actions() map[string]fi.Action {
 			if err := h.Cmd(ctx, cmd); err != nil {
 				return fi.ActionResult{}, err
 			}
+			opened++
+		}
+		if opened == 0 {
+			vimEcho(ctx, h, "goda-fi git: no file to open")
+			return fi.ActionResult{Flags: fi.Persist}, nil
 		}
 		return fi.ActionResult{Flags: fi.None}, nil
 	}
@@ -365,26 +430,25 @@ func (k *gitStatusKind) Actions() map[string]fi.Action {
 			Description: "Stage / Unstage を切り替える (ファイル・ハンク両対応)",
 			Run: func(ctx context.Context, h sdk.Host, a fi.ActionArgs) (fi.ActionResult, error) {
 				var fileStage, fileUnstage []string
+				var hunkStage, hunkUnstage []gitStatusActionData
 				var root string
-				stagedCount, unstagedCount := 0, 0
+				sawClean := false
 
 				for _, item := range a.Items {
 					d, ok := decodeStatusData(item)
 					if !ok {
 						continue
 					}
+					if d.Clean || d.Path == "" {
+						sawClean = true
+						continue
+					}
 					root = d.Root
 					if d.IsHunk {
 						if !d.Staged {
-							if err := applyHunkPatch(ctx, d.Root, d.Patch, "apply", "--cached", "--recount"); err != nil {
-								return fi.ActionResult{Flags: fi.Persist}, err
-							}
-							stagedCount++
+							hunkStage = append(hunkStage, d)
 						} else {
-							if err := applyHunkPatch(ctx, d.Root, d.Patch, "apply", "--cached", "--reverse", "--recount"); err != nil {
-								return fi.ActionResult{Flags: fi.Persist}, err
-							}
-							unstagedCount++
+							hunkUnstage = append(hunkUnstage, d)
 						}
 						continue
 					}
@@ -395,7 +459,24 @@ func (k *gitStatusKind) Actions() map[string]fi.Action {
 					}
 				}
 				if root == "" {
+					if sawClean {
+						vimEcho(ctx, h, "goda-fi git: working tree is clean (press 'a' for actions)")
+					}
 					return fi.ActionResult{Flags: fi.Persist}, nil
+				}
+				stagedCount, unstagedCount := 0, 0
+				// 同一ファイル内の複数ハンク適用時の行ズレを防ぐため後ろから適用する
+				for i := len(hunkStage) - 1; i >= 0; i-- {
+					if err := applyHunkPatch(ctx, hunkStage[i].Root, hunkStage[i].Patch, "apply", "--cached", "--recount"); err != nil {
+						return fi.ActionResult{Flags: fi.Persist}, err
+					}
+					stagedCount++
+				}
+				for i := len(hunkUnstage) - 1; i >= 0; i-- {
+					if err := applyHunkPatch(ctx, hunkUnstage[i].Root, hunkUnstage[i].Patch, "apply", "--cached", "--reverse", "--recount"); err != nil {
+						return fi.ActionResult{Flags: fi.Persist}, err
+					}
+					unstagedCount++
 				}
 				if len(fileStage) > 0 {
 					if _, err := runGit(ctx, root, append([]string{"add", "--"}, fileStage...)...); err != nil {
@@ -417,24 +498,28 @@ func (k *gitStatusKind) Actions() map[string]fi.Action {
 			Description: "選択ファイル / ハンクを Stage する",
 			Run: func(ctx context.Context, h sdk.Host, a fi.ActionArgs) (fi.ActionResult, error) {
 				var filePaths []string
+				var hunkItems []gitStatusActionData
 				var root string
-				count := 0
 				for _, item := range a.Items {
 					d, ok := decodeStatusData(item)
-					if !ok {
+					if !ok || d.Clean || d.Path == "" {
 						continue
 					}
 					root = d.Root
 					if d.IsHunk {
 						if !d.Staged {
-							if err := applyHunkPatch(ctx, d.Root, d.Patch, "apply", "--cached", "--recount"); err != nil {
-								return fi.ActionResult{Flags: fi.Persist}, err
-							}
-							count++
+							hunkItems = append(hunkItems, d)
 						}
 						continue
 					}
 					filePaths = append(filePaths, d.Path)
+				}
+				count := 0
+				for i := len(hunkItems) - 1; i >= 0; i-- {
+					if err := applyHunkPatch(ctx, hunkItems[i].Root, hunkItems[i].Patch, "apply", "--cached", "--recount"); err != nil {
+						return fi.ActionResult{Flags: fi.Persist}, err
+					}
+					count++
 				}
 				if root != "" && len(filePaths) > 0 {
 					if _, err := runGit(ctx, root, append([]string{"add", "--"}, filePaths...)...); err != nil {
@@ -442,9 +527,10 @@ func (k *gitStatusKind) Actions() map[string]fi.Action {
 					}
 					count += len(filePaths)
 				}
-				if count > 0 {
-					vimEcho(ctx, h, fmt.Sprintf("goda-fi git: staged %d item(s)", count))
+				if count == 0 {
+					return fi.ActionResult{Flags: fi.Persist}, nil
 				}
+				vimEcho(ctx, h, fmt.Sprintf("goda-fi git: staged %d item(s)", count))
 				return fi.ActionResult{Flags: fi.Persist | fi.RefreshItems}, nil
 			},
 		},
@@ -452,24 +538,28 @@ func (k *gitStatusKind) Actions() map[string]fi.Action {
 			Description: "選択ファイル / ハンクの Stage を取り消す",
 			Run: func(ctx context.Context, h sdk.Host, a fi.ActionArgs) (fi.ActionResult, error) {
 				var filePaths []string
+				var hunkItems []gitStatusActionData
 				var root string
-				count := 0
 				for _, item := range a.Items {
 					d, ok := decodeStatusData(item)
-					if !ok {
+					if !ok || d.Clean || d.Path == "" {
 						continue
 					}
 					root = d.Root
 					if d.IsHunk {
 						if d.Staged {
-							if err := applyHunkPatch(ctx, d.Root, d.Patch, "apply", "--cached", "--reverse", "--recount"); err != nil {
-								return fi.ActionResult{Flags: fi.Persist}, err
-							}
-							count++
+							hunkItems = append(hunkItems, d)
 						}
 						continue
 					}
 					filePaths = append(filePaths, d.Path)
+				}
+				count := 0
+				for i := len(hunkItems) - 1; i >= 0; i-- {
+					if err := applyHunkPatch(ctx, hunkItems[i].Root, hunkItems[i].Patch, "apply", "--cached", "--reverse", "--recount"); err != nil {
+						return fi.ActionResult{Flags: fi.Persist}, err
+					}
+					count++
 				}
 				if root != "" && len(filePaths) > 0 {
 					if _, err := runGit(ctx, root, append([]string{"restore", "--staged", "--"}, filePaths...)...); err != nil {
@@ -477,28 +567,19 @@ func (k *gitStatusKind) Actions() map[string]fi.Action {
 					}
 					count += len(filePaths)
 				}
-				if count > 0 {
-					vimEcho(ctx, h, fmt.Sprintf("goda-fi git: unstaged %d item(s)", count))
+				if count == 0 {
+					return fi.ActionResult{Flags: fi.Persist}, nil
 				}
+				vimEcho(ctx, h, fmt.Sprintf("goda-fi git: unstaged %d item(s)", count))
 				return fi.ActionResult{Flags: fi.Persist | fi.RefreshItems}, nil
 			},
 		},
 		"commit": {
 			Description: "ステージ済み変更を git commit する",
 			Run: func(ctx context.Context, h sdk.Host, a fi.ActionArgs) (fi.ActionResult, error) {
-				root := ""
-				for _, item := range a.Items {
-					if d, ok := decodeStatusData(item); ok {
-						root = d.Root
-						break
-					}
-				}
-				if root == "" {
-					var err error
-					root, err = gitRepoRoot(ctx, a.Context.Path)
-					if err != nil {
-						return fi.ActionResult{Flags: fi.Persist}, err
-					}
+				root, err := resolveRepoRoot(ctx, a.Items, a.Context.Path)
+				if err != nil {
+					return fi.ActionResult{Flags: fi.Persist}, err
 				}
 				msg, err := vimInput(ctx, h, "Commit message: ")
 				if err != nil || msg == "" {
@@ -517,19 +598,9 @@ func (k *gitStatusKind) Actions() map[string]fi.Action {
 		"amend": {
 			Description: "直前のコミットを修正する (空入力で --no-edit)",
 			Run: func(ctx context.Context, h sdk.Host, a fi.ActionArgs) (fi.ActionResult, error) {
-				root := ""
-				for _, item := range a.Items {
-					if d, ok := decodeStatusData(item); ok {
-						root = d.Root
-						break
-					}
-				}
-				if root == "" {
-					var err error
-					root, err = gitRepoRoot(ctx, a.Context.Path)
-					if err != nil {
-						return fi.ActionResult{Flags: fi.Persist}, err
-					}
+				root, err := resolveRepoRoot(ctx, a.Items, a.Context.Path)
+				if err != nil {
+					return fi.ActionResult{Flags: fi.Persist}, err
 				}
 				msg, err := vimInput(ctx, h, "Amend message (empty = --no-edit): ")
 				if err != nil {
@@ -552,19 +623,9 @@ func (k *gitStatusKind) Actions() map[string]fi.Action {
 		"commitEdit": {
 			Description: "エディタ付きターミナルで複数行コミット (git commit -v)",
 			Run: func(ctx context.Context, h sdk.Host, a fi.ActionArgs) (fi.ActionResult, error) {
-				root := ""
-				for _, item := range a.Items {
-					if d, ok := decodeStatusData(item); ok {
-						root = d.Root
-						break
-					}
-				}
-				if root == "" {
-					var err error
-					root, err = gitRepoRoot(ctx, a.Context.Path)
-					if err != nil {
-						return fi.ActionResult{Flags: fi.Persist}, err
-					}
+				root, err := resolveRepoRoot(ctx, a.Items, a.Context.Path)
+				if err != nil {
+					return fi.ActionResult{Flags: fi.Persist}, err
 				}
 				escaped, err := h.Call(ctx, "shellescape", root)
 				if err != nil {
@@ -579,7 +640,7 @@ func (k *gitStatusKind) Actions() map[string]fi.Action {
 		"push": {
 			Description: "リモートへ git push する",
 			Run: func(ctx context.Context, h sdk.Host, a fi.ActionArgs) (fi.ActionResult, error) {
-				root, err := gitRepoRoot(ctx, a.Context.Path)
+				root, err := resolveRepoRoot(ctx, a.Items, a.Context.Path)
 				if err != nil {
 					return fi.ActionResult{Flags: fi.Persist}, err
 				}
@@ -588,13 +649,13 @@ func (k *gitStatusKind) Actions() map[string]fi.Action {
 					return fi.ActionResult{Flags: fi.Persist}, err
 				}
 				vimEcho(ctx, h, "goda-fi git: push completed")
-				return fi.ActionResult{Flags: fi.Persist}, nil
+				return fi.ActionResult{Flags: fi.Persist | fi.RefreshItems}, nil
 			},
 		},
 		"pull": {
 			Description: "リモートから git pull --ff-only する",
 			Run: func(ctx context.Context, h sdk.Host, a fi.ActionArgs) (fi.ActionResult, error) {
-				root, err := gitRepoRoot(ctx, a.Context.Path)
+				root, err := resolveRepoRoot(ctx, a.Items, a.Context.Path)
 				if err != nil {
 					return fi.ActionResult{Flags: fi.Persist}, err
 				}
@@ -615,7 +676,7 @@ func (k *gitStatusKind) Actions() map[string]fi.Action {
 				var root string
 				for _, item := range a.Items {
 					d, ok := decodeStatusData(item)
-					if !ok || d.XY == "??" {
+					if !ok || d.Clean || d.Path == "" || d.XY == "??" {
 						continue
 					}
 					root = d.Root
@@ -662,10 +723,54 @@ func (k *gitStatusKind) Actions() map[string]fi.Action {
 	}
 }
 
+func readPreviewLines(path string, maxBytes int64, maxLines int) ([]string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+
+	data, err := io.ReadAll(io.LimitReader(f, maxBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	truncatedBySize := int64(len(data)) > maxBytes
+	if truncatedBySize {
+		data = data[:maxBytes]
+	}
+	if bytes.IndexByte(data, 0) >= 0 {
+		return []string{"(binary file)"}, nil
+	}
+	lines := strings.Split(strings.ReplaceAll(string(data), "\r\n", "\n"), "\n")
+	if len(lines) > maxLines {
+		lines = append(lines[:maxLines], "... (truncated)")
+	} else if truncatedBySize {
+		lines = append(lines, "... (truncated)")
+	}
+	return lines, nil
+}
+
 func (*gitStatusKind) Preview(ctx context.Context, _ sdk.Host, a fi.PreviewArgs) (*fi.Previewer, error) {
 	d, ok := decodeStatusData(a.Item)
 	if !ok {
 		return nil, nil
+	}
+	if d.Clean {
+		var sections []string
+		if out, err := runGit(ctx, d.Root, "status", "-sb"); err == nil && strings.TrimSpace(out) != "" {
+			sections = append(sections, "=== Status ===\n"+strings.TrimRight(out, "\n"))
+		}
+		if out, err := runGit(ctx, d.Root, "log", "-n", "15", "--graph", "--oneline", "--decorate"); err == nil && strings.TrimSpace(out) != "" {
+			sections = append(sections, "=== Recent Commits ===\n"+strings.TrimRight(out, "\n"))
+		}
+		if len(sections) == 0 {
+			sections = []string{"(working tree clean)"}
+		}
+		return &fi.Previewer{
+			Kind:     "nofile",
+			Contents: strings.Split(strings.Join(sections, "\n\n"), "\n"),
+			Filetype: "git",
+		}, nil
 	}
 	if d.IsHunk {
 		label := "=== Unstaged Hunk ==="
@@ -681,13 +786,9 @@ func (*gitStatusKind) Preview(ctx context.Context, _ sdk.Host, a fi.PreviewArgs)
 	}
 	if d.XY == "??" {
 		full := filepath.Join(d.Root, d.Path)
-		data, err := os.ReadFile(full)
+		lines, err := readPreviewLines(full, 32*1024, 120)
 		if err != nil {
 			return &fi.Previewer{Kind: "nofile", Contents: []string{"(unreadable untracked file)"}}, nil
-		}
-		lines := strings.Split(string(data), "\n")
-		if len(lines) > 120 {
-			lines = append(lines[:120], "... (truncated)")
 		}
 		return &fi.Previewer{
 			Kind:     "nofile",
@@ -832,18 +933,9 @@ func (*gitBranchKind) Actions() map[string]fi.Action {
 		"create": {
 			Description: "新しいブランチを作成して切り替える (git switch -c)",
 			Run: func(ctx context.Context, h sdk.Host, a fi.ActionArgs) (fi.ActionResult, error) {
-				root := ""
-				if len(a.Items) > 0 {
-					if d, ok := decodeBranchData(a.Items[0]); ok {
-						root = d.Root
-					}
-				}
-				if root == "" {
-					var err error
-					root, err = gitRepoRoot(ctx, a.Context.Path)
-					if err != nil {
-						return fi.ActionResult{Flags: fi.Persist}, err
-					}
+				root, err := resolveRepoRoot(ctx, a.Items, a.Context.Path)
+				if err != nil {
+					return fi.ActionResult{Flags: fi.Persist}, err
 				}
 				name, err := vimInput(ctx, h, "New branch name: ")
 				if err != nil || name == "" {
