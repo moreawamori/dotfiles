@@ -6,6 +6,9 @@
 " Go 製設定モジュールのディレクトリを指定する
 let g:goda_term#config_dir = expand($BASE_DIR . '/goda-term')
 
+" 設定用の Go ファイルを保存した際に自動ビルドする
+autocmd MyAutoCmd BufWritePost */goda-term/*.go call goda_term#build()
+
 " 組込ターミナルの表示方法 (floating / horizontal / vertical)。最後に使ったものを覚える
 let g:goda_term_split = get(g:, 'goda_term_split', has('nvim') ? 'floating' : 'horizontal')
 

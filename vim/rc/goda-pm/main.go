@@ -121,10 +121,16 @@ func config(ctx context.Context, c *pm.ConfigArgs) (*pm.ConfigReturn, error) {
 		return nil, err
 	}
 
-	// 設定ファイルの変更検知対象を登録する
+	// 設定ファイルの変更検知対象を登録する (サブディレクトリ内の .go / go.mod も含める)
 	checkFiles, err := filepath.Glob(filepath.Join(baseDir, "*"))
 	if err != nil {
 		return nil, err
+	}
+	if goFiles, err := filepath.Glob(filepath.Join(baseDir, "*", "*.go")); err == nil {
+		checkFiles = append(checkFiles, goFiles...)
+	}
+	if modFiles, err := filepath.Glob(filepath.Join(baseDir, "*", "go.mod")); err == nil {
+		checkFiles = append(checkFiles, modFiles...)
 	}
 
 	return &pm.ConfigReturn{

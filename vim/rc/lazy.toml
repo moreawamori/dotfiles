@@ -76,7 +76,6 @@ hook_add = '''
         \ 'outputter': 'error',
         \ 'outputter/error/success': 'null',
         \ 'outputter/error/error': 'quickfix',
-        \ 'srcfile': expand('%'),
         \ 'cmdopt': '-pdfdvi',
         \ 'hook/sweep/files': [
         \   '%S:p:r.aux',

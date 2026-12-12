@@ -6,7 +6,7 @@
 [[plugins]]
 repo = 'Shougo/goda.vim'
 
-# Vim 用のダークカラースキーム (Neovim では neovim.toml の tokyonight を使用)
+# Vim 用のダークカラースキーム (Neovim では neovim.toml の shijima.nvim を使用)
 [[plugins]]
 repo = 'cocopon/iceberg.vim'
 if = '!has("nvim")'

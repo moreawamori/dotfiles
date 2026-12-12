@@ -43,7 +43,6 @@ set background=dark
 set whichwrap=b,s,h,l,<,>,[,],~
 set number
 set autoindent
-set smartindent
 set showmatch
 packadd! matchit
 set matchpairs+=<:>
@@ -102,5 +101,3 @@ set helplang=ja,en
 
 " Markdown / LaTeX 等での文字隠し (conceal) による記号欠落を防ぐ
 set conceallevel=0
-let g:tex_conceal = ''
-let g:ruby_no_expensive = 1

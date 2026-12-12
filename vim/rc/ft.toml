@@ -75,10 +75,17 @@ html = '''
   setlocal path+=./;/
 '''
 
-# Go: よくある err 変数を警告色で強調表示
+# Go: よくある err 変数を警告色で強調表示 (他バッファ切替時にハイライトが残らないよう管理)
 go = '''
   highlight default link goErr WarningMsg
-  match goErr /\<err\>/
+  if !exists('b:go_err_autocmd')
+    let b:go_err_autocmd = 1
+    autocmd MyAutoCmd BufWinEnter <buffer> if !exists('w:go_err_match_id') | let w:go_err_match_id = matchadd('goErr', '\<err\>') | endif
+    autocmd MyAutoCmd BufWinLeave <buffer> if exists('w:go_err_match_id') | silent! call matchdelete(w:go_err_match_id) | unlet w:go_err_match_id | endif
+  endif
+  if !exists('w:go_err_match_id')
+    let w:go_err_match_id = matchadd('goErr', '\<err\>')
+  endif
 '''
 
 # Vim script: 2 スペースインデントと識別子文字追加

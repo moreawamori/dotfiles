@@ -338,7 +338,7 @@ lua_add = '''
 lua_source = '''
   require('conform').setup({
     formatters_by_ft = {
-      go = { 'gofumpt', 'gofmt' },
+      go = { 'gofumpt', 'gofmt', stop_after_first = true },
       javascript = { 'prettierd', 'prettier', stop_after_first = true },
       json = { 'prettierd', 'prettier', stop_after_first = true },
       lua = { 'stylua' },
@@ -397,7 +397,7 @@ lua_add = '''
 # ----------------------------------------------------------------------------
 
 # Pure Lua 版 GitHub Copilot
-# ※ sidekick.nvim の NES が起動直後から内蔵 Copilot LSP を認識できるよう BufReadPre/BufNewFile で読込
+# ※ sidekick.nvim の NES が起動直後から内蔵 Copilot LSP を認識できるよう BufReadPost/BufNewFile で読込
 [[plugins]]
 repo = 'zbirenbaum/copilot.lua'
 on_event = ['BufReadPost', 'BufNewFile']
@@ -457,7 +457,7 @@ lua_source = '''
 
   -- Terminal モードからもトグル・フォーカス移動できるようにする
   vim.keymap.set({ 'n', 't', 'i', 'x' }, '<C-.>', function() save_all(); cli().focus() end, { silent = true, desc = 'Sidekick AI CLI にフォーカス' })
-  vim.keymap.set({ 'n', 't', 'x' }, '<leader>aa', function() save_all(); cli().toggle() end, { silent = true, desc = 'Sidekick AI CLI を開閉' })
+  vim.keymap.set({ 'n', 'x' }, '<leader>aa', function() save_all(); cli().toggle() end, { silent = true, desc = 'Sidekick AI CLI を開閉' })
   vim.keymap.set('n', '<leader>ag', function() save_all(); cli().toggle({ name = 'agy', focus = true }) end, { silent = true, desc = 'Antigravity を開閉' })
   vim.keymap.set('n', '<leader>ac', function() save_all(); cli().toggle({ name = 'claude', focus = true }) end, { silent = true, desc = 'Claude Code を開閉' })
   vim.keymap.set('n', '<leader>as', function() save_all(); cli().select({ filter = { installed = true } }) end, { silent = true, desc = '導入済み AI CLI を選択' })

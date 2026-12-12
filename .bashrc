@@ -74,7 +74,9 @@ alias alert='notify-send --urgency=low -i "$([ $? = 0 ] && echo terminal || echo
 
 if [ -f ~/.extrapathes ]; then
     source ~/.extrapathes
-. "$HOME/.cargo/env"
+fi
+if [ -f "$HOME/.cargo/env" ]; then
+    . "$HOME/.cargo/env"
 fi
 
 # Alias definitions.
@@ -90,4 +92,3 @@ if ! shopt -oq posix; then
   fi
 fi
 
-# . "$HOME/.cargo/env"

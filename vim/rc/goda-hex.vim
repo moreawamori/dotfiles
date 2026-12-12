@@ -6,6 +6,9 @@
 " Go 製設定モジュールのディレクトリを指定する
 let g:goda_hex#config_dir = expand($BASE_DIR . '/goda-hex')
 
+" 設定用の Go ファイルを保存した際に自動ビルドする
+autocmd MyAutoCmd BufWritePost */goda-hex/*.go call goda_hex#build()
+
 " <leader>tx / :GodaHex で現在のファイルをバイナリエディタで開く
 nnoremap <silent> <leader>tx <Cmd>call goda_hex#start(#{ path: expand('%:p') })<CR>
 command! -nargs=? -complete=file GodaHex call goda_hex#start(#{

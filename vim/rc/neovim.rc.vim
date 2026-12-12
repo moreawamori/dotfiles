@@ -22,7 +22,6 @@ if exists('&winblend')
   set winblend=0
 endif
 
-set termguicolors
 set guicursor=
 
 " ヤンクした範囲を一瞬ハイライトして視認性を高める
